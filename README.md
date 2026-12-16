@@ -8,6 +8,9 @@ can download at any time.
 
 ![Map, reward screen, confirmation and leaderboard](docs/screens.jpg)
 
+**Live demo:** https://rawdah-quest.vercel.app (open it on a phone and allow location). The demo adds
+sample explorers around wherever you are, and its data is cleared from time to time.
+
 ## Run it
 
 Python 3.9 or newer, no packages to install.
@@ -31,6 +34,15 @@ Phone browsers only share GPS with pages served over **HTTPS**. `localhost` work
 your own computer; for real play, put the server behind HTTPS (any host or reverse proxy that gives
 you a certificate will do) and share that address. Players can then use "Add to Home Screen" to
 install it like an app.
+
+### Demo on Vercel
+
+`vercel.json` and `api/index.py` let the repository deploy to Vercel as it is: import it in Vercel
+and it serves the app from `static/` and runs the game as a function in demo mode. Vercel functions
+have no permanent disk, so players, scores and photos live in temporary storage and disappear
+whenever Vercel recycles the function. That suits a demo. For real play, run `server.py` on a
+machine with a disk, or move storage to a hosted database first. `python server.py --demo` gives
+the same demo behaviour locally.
 
 ## How the game works
 
@@ -82,6 +94,7 @@ grass) with a foliage colour `c1` and a flower or fruit colour `c2`. Restart the
 
 ```
 server.py            game rules, API, storage (standard library only)
+api/index.py         entry point for the Vercel demo
 static/              the app: index.html, app.css, app.js, art.js, plants.json
 static/vendor/       Leaflet 1.9.4 (map library, BSD-2-Clause)
 tests/test_game.py   python -m unittest discover -s tests -t .
