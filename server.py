@@ -97,7 +97,8 @@ def streak_days(days, today):
 
 
 class Game:
-    def __init__(self, data_dir, max_accuracy=50.0):
+    def __init__(self, data_dir, max_accuracy=50.0, demo=False):
+        self.demo = demo  # hosted demo: visitors may ask for sample players near them
         self.data_dir = Path(data_dir)
         self.photo_dir = self.data_dir / "photos"
         self.photo_dir.mkdir(parents=True, exist_ok=True)
@@ -393,8 +394,12 @@ class Game:
         for i, (name, avatar) in enumerate(names):
             try:
                 pid = self.create_player(f"{name} (demo)", avatar, is_demo=1, now=now - 12 * 86400)["id"]
-            except ApiError:
-                continue
+            except ApiError:  # already there from an earlier seed
+                with self.db() as c:
+                    row = c.execute("SELECT id FROM players WHERE name=? AND is_demo=1", (f"{name} (demo)",)).fetchone()
+                if not row:
+                    continue
+                pid = row["id"]
             player = {"id": pid, "name": name, "avatar": avatar}
             for k in range(rnd.randint(3, 16 - i)):
                 plant_id = rnd.choices(ids, [weights[PLANTS[p]["rarity"]] for p in ids])[0]
@@ -409,6 +414,16 @@ class Game:
                 except ApiError:
                     pass
         return made
+
+    def seed_demo_near(self, lat, lng, radius_m=1500, max_total=3000):
+        """Hosted demo only: give a visitor sample plants to walk to if none are near them yet."""
+        if not self.demo or not (-90 <= lat <= 90 and -180 <= lng <= 180):
+            return 0
+        with self.db() as c:
+            rows = c.execute("SELECT lat, lng FROM findings WHERE verify_of IS NULL").fetchall()
+        if len(rows) >= max_total or any(distance_m(lat, lng, r["lat"], r["lng"]) < radius_m for r in rows):
+            return 0
+        return self.seed_demo(lat, lng, seed=len(rows) + 1)
 
     def clear_demo(self):
         with self.lock, self.db() as c:
@@ -496,12 +511,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"token": created["token"], "me": g.profile(player)}, 201)
             if path == "/api/findings":
                 return self._json(g.add_finding(self._player(), self._body()), 201)
+            if path == "/api/demo/seed":
+                b = self._body()
+                try:
+                    lat, lng = float(b.get("lat")), float(b.get("lng"))
+                except (TypeError, ValueError):
+                    raise ApiError(400, "bad_location")
+                return self._json({"seeded": g.seed_demo_near(lat, lng)})
             raise ApiError(404, "not_found")
 
         if path == "/api/me":
             return self._json(g.profile(self._player()))
         if path == "/api/config":
-            return self._json({"max_accuracy": g.max_accuracy, "verify_range": VERIFY_RANGE_M,
+            return self._json({"max_accuracy": g.max_accuracy, "verify_range": VERIFY_RANGE_M, "demo": g.demo,
                                "levels": LEVELS, "rarity_points": RARITY_POINTS})
         if path == "/api/findings":
             p = self._player(required=False)
@@ -566,11 +588,13 @@ def main():
     ap.add_argument("--data", default=str(ROOT / "data"), help="folder for the database and photos")
     ap.add_argument("--max-accuracy", type=float, default=50.0,
                     help="reject findings whose GPS accuracy is worse than this many metres")
+    ap.add_argument("--demo", action="store_true",
+                    help="public demo mode: visitors get sample players and plants around wherever they are")
     ap.add_argument("--seed-demo", metavar="LAT,LNG", help="add demo players and findings around a point, then exit")
     ap.add_argument("--clear-demo", action="store_true", help="remove demo players and their findings, then exit")
     args = ap.parse_args()
 
-    game = Game(args.data, args.max_accuracy)
+    game = Game(args.data, args.max_accuracy, demo=args.demo)
     if args.clear_demo:
         print(f"Removed {game.clear_demo()} demo players")
         return

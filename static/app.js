@@ -46,6 +46,7 @@
       b_first_find: 'First find', b_five_species: '5 species', b_fifteen_species: '15 species', b_all_species: 'Complete book',
       b_tree_hugger: 'Tree friend', b_flower_power: 'Flower power', b_sharp_eye: 'Sharp eye', b_streak_3: '3-day streak', b_streak_7: '7-day streak',
       b_verifier: 'Fact checker', b_rare_find: 'Rare find', b_legend: 'Legend hunter', b_collector_25: '25 plants',
+      demo_note: 'Demo: sample explorers are added near you, and data is cleared from time to time.',
       err_name_taken: 'That name is taken. Try another.', err_bad_name: 'Use 2 to 20 characters.', err_network: 'No connection. Try again.',
       err_gps_weak: 'GPS is not accurate enough yet. Move into the open and wait a moment.', err_photo_required: 'Please take a photo.',
       err_photo_too_large: 'That photo is too large.', err_too_fast: 'Easy! Wait a few seconds between plants.',
@@ -90,6 +91,7 @@
       b_first_find: 'أول اكتشاف', b_five_species: '5 أنواع', b_fifteen_species: '15 نوعًا', b_all_species: 'الكتاب الكامل',
       b_tree_hugger: 'صديق الأشجار', b_flower_power: 'عاشق الأزهار', b_sharp_eye: 'عين دقيقة', b_streak_3: '3 أيام متتالية', b_streak_7: '7 أيام متتالية',
       b_verifier: 'المدقق', b_rare_find: 'اكتشاف نادر', b_legend: 'صائد الأساطير', b_collector_25: '25 نبتة',
+      demo_note: 'نسخة تجريبية: نضيف مستكشفين وهميين بالقرب منك، وتُمسح البيانات من وقت لآخر.',
       err_name_taken: 'هذا الاسم مستخدم. جرّب اسمًا آخر.', err_bad_name: 'استخدم من 2 إلى 20 حرفًا.', err_network: 'لا يوجد اتصال. حاول مجددًا.',
       err_gps_weak: 'الموقع ليس دقيقًا بعد. انتقل إلى مكان مكشوف وانتظر قليلًا.', err_photo_required: 'يرجى التقاط صورة.',
       err_photo_too_large: 'الصورة كبيرة جدًا.', err_too_fast: 'على مهلك! انتظر ثوانيَ بين النباتات.',
@@ -207,10 +209,11 @@
     return 2 * R * Math.asin(Math.sqrt(x));
   };
   const lastFix = () => S.fixes[S.fixes.length - 1] || null;
-  /** The reading that gets saved: the most accurate of the last 12 seconds, or else the newest one
-   *  (a phone that is standing still stops sending updates, so its last reading is still current). */
+  /** The reading that gets saved: the most accurate of the last 4 seconds (short, so a walking
+   *  player is not pinned where they were), or else the newest one (a phone that is standing
+   *  still stops sending updates, so its last reading is still current). */
   function bestFix() {
-    const now = Date.now(), recent = S.fixes.filter(f => now - f.t < 12000);
+    const now = Date.now(), recent = S.fixes.filter(f => now - f.t < 4000);
     return recent.length ? recent.reduce((a, b) => (b.acc < a.acc ? b : a)) : lastFix();
   }
   function pushFix(p) {
@@ -254,6 +257,7 @@
       meMarker = L.marker([f.lat, f.lng], { icon: L.divIcon({ className: 'me-wrap', html: `<div class="me-dot">${esc(S.me?.avatar || '🌴')}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] }), zIndexOffset: 1000, interactive: false }).addTo(map);
     }
     meMarker.setLatLng([f.lat, f.lng]); meCircle.setLatLng([f.lat, f.lng]).setRadius(f.acc);
+    if (first && S.cfg.demo) api('api/demo/seed', { body: { lat: f.lat, lng: f.lng } }).then(r => { if (r.seeded) loadFindings(); }).catch(() => {});
     if (first) map.setView([f.lat, f.lng], 18); else if (following && S.view === 'map') map.panTo([f.lat, f.lng]);
     renderGps(); renderRadar(); updateCaptureGps();
   }
@@ -625,6 +629,7 @@
   function enterGame() {
     $('#hud').hidden = false; $('#tabbar').hidden = false;
     renderHud(); map.invalidateSize(); startGeo(); loadFindings(); loadStats();
+    if (S.cfg.demo) setTimeout(() => toast(t('demo_note')), 1200);
     setInterval(loadFindings, 30000);
     setInterval(() => { if (S.cap) updateCaptureGps(); }, 2000);
   }

@@ -112,6 +112,10 @@ class GameTest(unittest.TestCase):
         geo = self.g.export_geojson()
         self.assertEqual(geo["features"][0]["geometry"]["coordinates"], [46.6753, 24.7136])
         self.assertGreater(self.g.seed_demo(24.7136, 46.6753), 20)
+        self.assertEqual(self.g.seed_demo_near(21.5, 39.2), 0)  # only in demo mode
+        self.g.demo = True
+        self.assertEqual(self.g.seed_demo_near(24.7140, 46.6750), 0)  # plants already nearby
+        self.assertGreater(self.g.seed_demo_near(21.5, 39.2), 20)  # new area, same demo players
         self.assertEqual(self.g.clear_demo(), 8)
         self.assertEqual(self.g.species_counts()["total"], 1)
 
