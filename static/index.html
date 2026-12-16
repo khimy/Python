@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0d3b2c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Rawdah Quest</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+
+  <header class="hud" id="hud" hidden>
+    <button class="hud-me" id="hud-me" type="button">
+      <span class="avatar" id="hud-avatar">🌴</span>
+      <span class="hud-id">
+        <span class="hud-name"><b id="hud-name"></b><i class="lvl" id="hud-level"></i></span>
+        <span class="xp"><span class="xp-fill" id="hud-xp"></span></span>
+      </span>
+    </button>
+    <div class="hud-chips">
+      <span class="chip chip-streak" id="hud-streak" hidden>🔥 <b></b></span>
+      <span class="chip chip-score">★ <b id="hud-score">0</b></span>
+    </div>
+  </header>
+
+  <main>
+    <section class="view active" id="view-map">
+      <div id="map"></div>
+      <div class="gps-pill" id="gps-pill"><i class="gps-dot"></i><span id="gps-text"></span></div>
+      <button class="round-btn" id="btn-locate" type="button" aria-label="Centre on me">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      </button>
+      <div class="radar" id="radar"></div>
+    </section>
+
+    <section class="view scroll" id="view-collection">
+      <div class="page-head">
+        <div>
+          <h1 data-i18n="collection"></h1>
+          <p id="col-sub"></p>
+        </div>
+        <div class="ring" id="col-ring"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19"/><circle cx="22" cy="22" r="19" id="col-ring-arc"/></svg><b id="col-ring-n"></b></div>
+      </div>
+      <div class="filters" id="col-filters"></div>
+      <div class="grid" id="col-grid"></div>
+    </section>
+
+    <section class="view scroll" id="view-ranks">
+      <div class="page-head">
+        <div><h1 data-i18n="ranks"></h1><p id="ranks-sub"></p></div>
+      </div>
+      <div class="seg" id="ranks-seg">
+        <button type="button" data-period="week" class="on" data-i18n="week"></button>
+        <button type="button" data-period="all" data-i18n="all_time"></button>
+      </div>
+      <div class="podium" id="podium"></div>
+      <ol class="board" id="board"></ol>
+    </section>
+
+    <section class="view scroll" id="view-profile">
+      <div class="profile-card" id="profile-card"></div>
+      <h2 data-i18n="badges"></h2>
+      <div class="badges" id="badge-grid"></div>
+      <h2 data-i18n="community"></h2>
+      <div class="stat-row" id="community"></div>
+      <h2 data-i18n="how_title"></h2>
+      <ol class="how" id="how"></ol>
+      <h2 data-i18n="settings"></h2>
+      <div class="settings">
+        <button type="button" class="row-btn" id="btn-lang"><span data-i18n="language"></span><b id="lang-val"></b></button>
+        <button type="button" class="row-btn" id="btn-sound"><span data-i18n="sound"></span><b id="sound-val"></b></button>
+        <a class="row-btn" href="api/export.csv"><span data-i18n="export_csv"></span><b>CSV</b></a>
+        <a class="row-btn" href="api/export.geojson"><span data-i18n="export_geo"></span><b>GeoJSON</b></a>
+      </div>
+      <p class="fine" data-i18n="respect"></p>
+    </section>
+  </main>
+
+  <nav class="tabbar" id="tabbar" hidden>
+    <button type="button" data-view="map" class="on">
+      <svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.500C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500" class="hole"/></svg>
+      <span data-i18n="tab_map"></span></button>
+    <button type="button" data-view="collection">
+      <svg viewBox="0 0 24 24"><path d="M5 21C5 10 10 4 20 3c0 10-4 16-13 16.500"/><path d="M5 21c1.500-6 5-10 10-13" class="vein"/></svg>
+      <span data-i18n="tab_collection"></span></button>
+    <button type="button" class="fab" id="fab" aria-label="Log a plant">
+      <svg viewBox="0 0 24 24"><path d="M4 8h3l2-2.500h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.600" class="hole"/></svg>
+    </button>
+    <button type="button" data-view="ranks">
+      <svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5H3.500v1.500A3.500 3.500 0 0 0 7 10M17 5h3.500v1.500A3.500 3.500 0 0 1 17 10M12 14v4M8 20.500h8" /></svg>
+      <span data-i18n="tab_ranks"></span></button>
+    <button type="button" data-view="profile">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.400 3.600-7 8-7s8 2.600 8 7z"/></svg>
+      <span data-i18n="tab_profile"></span></button>
+  </nav>
+
+  <!-- bottom sheet: capture flow and plant / finding details -->
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheet-body"></div></div>
+  <input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
+
+  <!-- reward sequence -->
+  <div class="celebrate" id="celebrate" hidden>
+    <canvas id="fx"></canvas>
+    <div class="cel-body" id="cel-body"></div>
+  </div>
+
+  <!-- first run -->
+  <div class="onboard" id="onboard" hidden>
+    <div class="onboard-art" id="onboard-art"></div>
+    <div class="onboard-card">
+      <button type="button" class="lang-switch" id="onboard-lang"></button>
+      <h1><span data-i18n="app_name"></span></h1>
+      <p data-i18n="tagline"></p>
+      <label data-i18n="your_name" for="name-input"></label>
+      <input id="name-input" maxlength="20" autocomplete="nickname" enterkeyhint="go">
+      <label data-i18n="pick_avatar"></label>
+      <div class="avatars" id="avatars"></div>
+      <p class="err" id="onboard-err"></p>
+      <button type="button" class="btn primary" id="btn-start" data-i18n="start"></button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

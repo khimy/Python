@@ -1,0 +1,590 @@
+#!/usr/bin/env python3
+"""Rawdah Quest server.
+
+A location-based plant-finding game for Saudi neighbourhood gardens.
+Standard library only: run `python server.py` and open http://localhost:8000
+"""
+import argparse
+import base64
+import csv
+import hashlib
+import io
+import json
+import math
+import mimetypes
+import random
+import re
+import secrets
+import sqlite3
+import threading
+import time
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+ROOT = Path(__file__).resolve().parent
+STATIC = ROOT / "static"
+RIYADH = timezone(timedelta(hours=3))
+
+RARITY_POINTS = {"common": 10, "uncommon": 25, "rare": 50, "legendary": 120}
+LEVELS = [0, 100, 250, 500, 900, 1500, 2500, 4000, 6000, 9000]
+SAME_PLANT_M = 6        # a second log of one species this close is the same plant
+VERIFY_RANGE_M = 50     # how close you must stand to confirm someone's finding
+VERIFY_POINTS = 15
+CONFIRMED_POINTS = 5    # paid to the original finder
+PIONEER_POINTS = 30     # first player ever to log a species
+MAX_BODY = 4 * 1024 * 1024
+MAX_PHOTO = 2_500_000
+MIN_SECONDS_BETWEEN_FINDS = 5
+
+PLANTS = {p["id"]: p for p in json.loads((STATIC / "plants.json").read_text("utf-8"))}
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS players (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  avatar TEXT NOT NULL, token_hash TEXT NOT NULL, is_demo INTEGER NOT NULL DEFAULT 0,
+  created_at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS findings (
+  id INTEGER PRIMARY KEY, player_id INTEGER NOT NULL REFERENCES players(id),
+  plant_id TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL,
+  accuracy REAL NOT NULL, altitude REAL, photo TEXT,
+  verify_of INTEGER REFERENCES findings(id), created_at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS events (
+  id INTEGER PRIMARY KEY, player_id INTEGER NOT NULL REFERENCES players(id),
+  points INTEGER NOT NULL, kind TEXT NOT NULL, finding_id INTEGER, created_at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS badges (
+  player_id INTEGER NOT NULL, badge_id TEXT NOT NULL, created_at REAL NOT NULL,
+  PRIMARY KEY (player_id, badge_id));
+CREATE INDEX IF NOT EXISTS idx_findings_player ON findings(player_id);
+CREATE INDEX IF NOT EXISTS idx_findings_plant ON findings(plant_id);
+CREATE INDEX IF NOT EXISTS idx_events_player ON events(player_id, created_at);
+"""
+
+
+class ApiError(Exception):
+    def __init__(self, status, code, **extra):
+        super().__init__(code)
+        self.status, self.code, self.extra = status, code, extra
+
+
+def distance_m(lat1, lng1, lat2, lng2):
+    """Great-circle distance in metres."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    a = (math.sin((p2 - p1) / 2) ** 2
+         + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lng2 - lng1) / 2) ** 2)
+    return 6371000 * 2 * math.asin(math.sqrt(a))
+
+
+def level_for(score):
+    return sum(1 for t in LEVELS if score >= t)
+
+
+def local_day(ts):
+    return datetime.fromtimestamp(ts, RIYADH).date()
+
+
+def streak_days(days, today):
+    """Consecutive days ending today (or yesterday, so a streak survives overnight)."""
+    days = set(days)
+    cur = today if today in days else today - timedelta(days=1)
+    n = 0
+    while cur in days:
+        n += 1
+        cur -= timedelta(days=1)
+    return n
+
+
+class Game:
+    def __init__(self, data_dir, max_accuracy=50.0):
+        self.data_dir = Path(data_dir)
+        self.photo_dir = self.data_dir / "photos"
+        self.photo_dir.mkdir(parents=True, exist_ok=True)
+        self.db_path = self.data_dir / "rawdah.db"
+        self.max_accuracy = max_accuracy
+        self.lock = threading.Lock()
+        with self.db() as c:
+            c.executescript(SCHEMA)
+
+    @contextmanager
+    def db(self):
+        """One connection per unit of work: commit on success, roll back on error."""
+        conn = sqlite3.connect(self.db_path, timeout=10)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL")
+        try:
+            yield conn
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    # ---- players -------------------------------------------------------
+    def create_player(self, name, avatar, is_demo=0, now=None):
+        name = re.sub(r"\s+", " ", str(name or "")).strip()
+        if not 2 <= len(name) <= 20:
+            raise ApiError(400, "bad_name")
+        avatar = str(avatar or "🌴")[:8]
+        token = secrets.token_urlsafe(24)
+        with self.lock, self.db() as c:
+            try:
+                cur = c.execute(
+                    "INSERT INTO players(name, avatar, token_hash, is_demo, created_at) VALUES (?,?,?,?,?)",
+                    (name, avatar, hashlib.sha256(token.encode()).hexdigest(), is_demo, now or time.time()))
+            except sqlite3.IntegrityError:
+                raise ApiError(409, "name_taken")
+            return {"id": cur.lastrowid, "token": token}
+
+    def player_by_token(self, token):
+        if not token:
+            return None
+        with self.db() as c:
+            return c.execute("SELECT * FROM players WHERE token_hash=?",
+                             (hashlib.sha256(token.encode()).hexdigest(),)).fetchone()
+
+    def stats(self, c, pid, now=None):
+        now = now or time.time()
+        score = c.execute("SELECT COALESCE(SUM(points),0) FROM events WHERE player_id=?", (pid,)).fetchone()[0]
+        rows = c.execute("SELECT plant_id, accuracy, verify_of, created_at FROM findings WHERE player_id=?",
+                         (pid,)).fetchall()
+        species = {}
+        for r in rows:
+            species[r["plant_id"]] = species.get(r["plant_id"], 0) + 1
+        level = level_for(score)
+        return {
+            "score": score,
+            "level": level,
+            "level_floor": LEVELS[level - 1],
+            "level_next": LEVELS[level] if level < len(LEVELS) else None,
+            "finds": sum(1 for r in rows if r["verify_of"] is None),
+            "verifications": sum(1 for r in rows if r["verify_of"] is not None),
+            "precise": sum(1 for r in rows if r["accuracy"] <= 10),
+            "species": species,
+            "streak": streak_days((local_day(r["created_at"]) for r in rows), local_day(now)),
+            "badges": [r[0] for r in c.execute(
+                "SELECT badge_id FROM badges WHERE player_id=? ORDER BY created_at", (pid,))],
+        }
+
+    def profile(self, player):
+        with self.db() as c:
+            return {"id": player["id"], "name": player["name"], "avatar": player["avatar"],
+                    **self.stats(c, player["id"])}
+
+    def _earned_badges(self, s):
+        sp = [PLANTS[p] for p in s["species"] if p in PLANTS]
+        checks = {
+            "first_find": s["finds"] + s["verifications"] >= 1,
+            "five_species": len(sp) >= 5,
+            "fifteen_species": len(sp) >= 15,
+            "all_species": len(sp) >= len(PLANTS),
+            "tree_hugger": sum(p["type"] == "tree" for p in sp) >= 5,
+            "flower_power": sum(p["type"] in ("flower", "shrub") for p in sp) >= 5,
+            "sharp_eye": s["precise"] >= 5,
+            "streak_3": s["streak"] >= 3,
+            "streak_7": s["streak"] >= 7,
+            "verifier": s["verifications"] >= 5,
+            "rare_find": any(p["rarity"] in ("rare", "legendary") for p in sp),
+            "legend": any(p["rarity"] == "legendary" for p in sp),
+            "collector_25": s["finds"] >= 25,
+        }
+        return [b for b, ok in checks.items() if ok]
+
+    # ---- findings ------------------------------------------------------
+    def save_photo(self, data_url):
+        m = re.match(r"^data:image/jpeg;base64,(.+)$", data_url or "", re.S)
+        if not m:
+            raise ApiError(400, "photo_required")
+        try:
+            raw = base64.b64decode(m.group(1), validate=True)
+        except Exception:
+            raise ApiError(400, "photo_required")
+        if raw[:3] != b"\xff\xd8\xff":
+            raise ApiError(400, "photo_required")
+        if len(raw) > MAX_PHOTO:
+            raise ApiError(413, "photo_too_large")
+        name = secrets.token_hex(16) + ".jpg"
+        (self.photo_dir / name).write_bytes(raw)
+        return name
+
+    def add_finding(self, player, body, now=None, photo_optional=False):
+        now = now or time.time()
+        pid = player["id"]
+        plant = PLANTS.get(body.get("plant_id"))
+        if not plant:
+            raise ApiError(400, "bad_plant")
+        try:
+            lat, lng, acc = float(body["lat"]), float(body["lng"]), float(body["accuracy"])
+            alt = body.get("altitude")
+            alt = float(alt) if alt is not None else None
+        except (KeyError, TypeError, ValueError):
+            raise ApiError(400, "bad_location")
+        if not (-90 <= lat <= 90 and -180 <= lng <= 180 and 0 <= acc < 1e5) or math.isnan(lat + lng + acc):
+            raise ApiError(400, "bad_location")
+        if acc > self.max_accuracy:
+            raise ApiError(422, "gps_weak", max_accuracy=self.max_accuracy)
+        verify_of = body.get("verify_of")
+
+        with self.lock, self.db() as c:
+            last = c.execute("SELECT MAX(created_at) FROM findings WHERE player_id=?", (pid,)).fetchone()[0]
+            if last and 0 <= now - last < MIN_SECONDS_BETWEEN_FINDS:
+                raise ApiError(429, "too_fast")
+            before = self.stats(c, pid, now)
+            breakdown = []
+            target = None
+
+            if verify_of is not None:
+                target = c.execute("SELECT * FROM findings WHERE id=? AND verify_of IS NULL",
+                                   (verify_of,)).fetchone()
+                if not target:
+                    raise ApiError(404, "not_found")
+                if target["player_id"] == pid:
+                    raise ApiError(409, "own_finding")
+                if c.execute("SELECT 1 FROM findings WHERE verify_of=? AND player_id=?",
+                             (verify_of, pid)).fetchone():
+                    raise ApiError(409, "already_verified")
+                if distance_m(lat, lng, target["lat"], target["lng"]) > VERIFY_RANGE_M:
+                    raise ApiError(422, "too_far")
+                plant = PLANTS[target["plant_id"]]
+                breakdown.append({"kind": "verify", "points": VERIFY_POINTS})
+            else:
+                for r in c.execute("SELECT id, player_id, lat, lng FROM findings "
+                                   "WHERE plant_id=? AND verify_of IS NULL", (plant["id"],)):
+                    if distance_m(lat, lng, r["lat"], r["lng"]) <= SAME_PLANT_M:
+                        mine = r["player_id"] == pid
+                        raise ApiError(409, "duplicate_own" if mine else "duplicate_other", finding_id=r["id"])
+                base = RARITY_POINTS[plant["rarity"]]
+                breakdown.append({"kind": "base", "points": base})
+                if not c.execute("SELECT 1 FROM findings WHERE plant_id=? LIMIT 1", (plant["id"],)).fetchone():
+                    breakdown.append({"kind": "pioneer", "points": PIONEER_POINTS})
+
+            new_species = plant["id"] not in before["species"]
+            if new_species:
+                breakdown.append({"kind": "new_species", "points": RARITY_POINTS[plant["rarity"]] * 2})
+            if acc <= 10:
+                breakdown.append({"kind": "precision", "points": 10})
+            elif acc <= 20:
+                breakdown.append({"kind": "precision", "points": 5})
+
+            photo = None
+            if not (photo_optional and not body.get("photo")):
+                photo = self.save_photo(body.get("photo"))
+
+            cur = c.execute(
+                "INSERT INTO findings(player_id, plant_id, lat, lng, accuracy, altitude, photo, verify_of, created_at)"
+                " VALUES (?,?,?,?,?,?,?,?,?)",
+                (pid, plant["id"], lat, lng, acc, alt, photo, verify_of, now))
+            fid = cur.lastrowid
+
+            mid = self.stats(c, pid, now)
+            if mid["streak"] >= 2 and mid["streak"] > before["streak"]:
+                breakdown.append({"kind": "streak", "points": min(5 * mid["streak"], 30)})
+
+            c.executemany("INSERT INTO events(player_id, points, kind, finding_id, created_at) VALUES (?,?,?,?,?)",
+                          [(pid, b["points"], b["kind"], fid, now) for b in breakdown])
+            if target is not None:
+                c.execute("INSERT INTO events(player_id, points, kind, finding_id, created_at) VALUES (?,?,?,?,?)",
+                          (target["player_id"], CONFIRMED_POINTS, "confirmed", fid, now))
+
+            after = self.stats(c, pid, now)
+            new_badges = [b for b in self._earned_badges(after) if b not in after["badges"]]
+            c.executemany("INSERT OR IGNORE INTO badges VALUES (?,?,?)", [(pid, b, now) for b in new_badges])
+            after["badges"] += new_badges
+
+        return {
+            "finding_id": fid, "plant_id": plant["id"], "lat": lat, "lng": lng, "accuracy": acc,
+            "photo": f"/photos/{photo}" if photo else None,
+            "breakdown": breakdown, "total": sum(b["points"] for b in breakdown),
+            "new_species": new_species, "is_verify": target is not None,
+            "level_before": before["level"], "score_before": before["score"],
+            "new_badges": new_badges,
+            "me": {"id": pid, "name": player["name"], "avatar": player["avatar"], **after},
+        }
+
+    def findings(self, viewer_id=None, limit=2000):
+        with self.db() as c:
+            rows = c.execute(
+                "SELECT f.*, p.name, p.avatar,"
+                " (SELECT COUNT(*) FROM findings v WHERE v.verify_of=f.id) AS verifications,"
+                " (SELECT COUNT(*) FROM findings v WHERE v.verify_of=f.id AND v.player_id=?) AS by_me"
+                " FROM findings f JOIN players p ON p.id=f.player_id"
+                " WHERE f.verify_of IS NULL ORDER BY f.created_at DESC LIMIT ?",
+                (viewer_id or -1, limit)).fetchall()
+        return [{
+            "id": r["id"], "plant_id": r["plant_id"], "lat": r["lat"], "lng": r["lng"],
+            "accuracy": r["accuracy"], "altitude": r["altitude"],
+            "photo": f"/photos/{r['photo']}" if r["photo"] else None,
+            "player": r["name"], "avatar": r["avatar"], "created_at": r["created_at"],
+            "verifications": r["verifications"], "mine": r["player_id"] == viewer_id,
+            "verified_by_me": bool(r["by_me"]),
+        } for r in rows]
+
+    def leaderboard(self, period="all", viewer_id=None, now=None):
+        since = (now or time.time()) - 7 * 86400 if period == "week" else 0
+        with self.db() as c:
+            rows = c.execute(
+                "SELECT p.id, p.name, p.avatar, COALESCE(SUM(e.points),0) AS score,"
+                " (SELECT COUNT(*) FROM findings f WHERE f.player_id=p.id AND f.created_at>=?) AS finds,"
+                " (SELECT COUNT(DISTINCT plant_id) FROM findings f WHERE f.player_id=p.id AND f.created_at>=?) AS species"
+                " FROM players p LEFT JOIN events e ON e.player_id=p.id AND e.created_at>=?"
+                " GROUP BY p.id HAVING score>0 OR p.id=? ORDER BY score DESC, p.created_at ASC",
+                (since, since, since, viewer_id or -1)).fetchall()
+            totals = c.execute("SELECT COALESCE(SUM(points),0) s FROM events").fetchone()
+            all_scores = dict(c.execute("SELECT player_id, SUM(points) FROM events GROUP BY player_id").fetchall())
+        board = [{"rank": i + 1, "id": r["id"], "name": r["name"], "avatar": r["avatar"],
+                  "score": r["score"], "finds": r["finds"], "species": r["species"],
+                  "level": level_for(all_scores.get(r["id"], 0)), "me": r["id"] == viewer_id}
+                 for i, r in enumerate(rows)]
+        return {"period": period, "top": board[:50],
+                "me": next((b for b in board if b["me"]), None), "players": len(board),
+                "total_points": totals["s"]}
+
+    def species_counts(self):
+        with self.db() as c:
+            rows = c.execute("SELECT plant_id, COUNT(*) n FROM findings WHERE verify_of IS NULL GROUP BY plant_id")
+            counts = {r["plant_id"]: r["n"] for r in rows}
+            players = c.execute("SELECT COUNT(*) FROM players").fetchone()[0]
+        return {"counts": counts, "total": sum(counts.values()), "species_found": len(counts),
+                "species_total": len(PLANTS), "players": players}
+
+    # ---- export --------------------------------------------------------
+    def export_rows(self, base_url=""):
+        for f in sorted(self.findings(limit=1_000_000), key=lambda f: f["id"]):
+            p = PLANTS.get(f["plant_id"], {})
+            yield {
+                "id": f["id"], "plant_id": f["plant_id"], "name_en": p.get("name_en", ""),
+                "name_ar": p.get("name_ar", ""), "scientific_name": p.get("sci", ""), "type": p.get("type", ""),
+                "latitude": round(f["lat"], 7), "longitude": round(f["lng"], 7),
+                "accuracy_m": round(f["accuracy"], 1), "altitude_m": f["altitude"],
+                "found_by": f["player"],
+                "found_at": datetime.fromtimestamp(f["created_at"], RIYADH).isoformat(timespec="seconds"),
+                "confirmations": f["verifications"],
+                "photo_url": (base_url + f["photo"]) if f["photo"] else "",
+            }
+
+    def export_csv(self, base_url=""):
+        rows = list(self.export_rows(base_url))
+        out = io.StringIO()
+        fields = ["id", "plant_id", "name_en", "name_ar", "scientific_name", "type", "latitude", "longitude",
+                  "accuracy_m", "altitude_m", "found_by", "found_at", "confirmations", "photo_url"]
+        w = csv.DictWriter(out, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
+        return "﻿" + out.getvalue()  # BOM so Excel reads the Arabic names
+
+    def export_geojson(self, base_url=""):
+        feats = []
+        for r in self.export_rows(base_url):
+            lat, lng = r.pop("latitude"), r.pop("longitude")
+            feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [lng, lat]}, "properties": r})
+        return {"type": "FeatureCollection", "features": feats}
+
+    # ---- demo data -----------------------------------------------------
+    def seed_demo(self, lat, lng, seed=7):
+        rnd = random.Random(seed)
+        names = [("Noura", "🌸"), ("Faisal", "🌴"), ("Reem", "🦋"), ("Abdullah", "🐪"),
+                 ("Lama", "🌙"), ("Saud", "🦅"), ("Hessa", "🌼"), ("Turki", "🌵")]
+        weights = {"common": 12, "uncommon": 5, "rare": 2, "legendary": 0.4}
+        ids = list(PLANTS)
+        now = time.time()
+        made = 0
+        for i, (name, avatar) in enumerate(names):
+            try:
+                pid = self.create_player(f"{name} (demo)", avatar, is_demo=1, now=now - 12 * 86400)["id"]
+            except ApiError:
+                continue
+            player = {"id": pid, "name": name, "avatar": avatar}
+            for k in range(rnd.randint(3, 16 - i)):
+                plant_id = rnd.choices(ids, [weights[PLANTS[p]["rarity"]] for p in ids])[0]
+                ang, dist = rnd.uniform(0, 2 * math.pi), rnd.uniform(25, 650)
+                body = {"plant_id": plant_id,
+                        "lat": lat + dist * math.cos(ang) / 111320,
+                        "lng": lng + dist * math.sin(ang) / (111320 * math.cos(math.radians(lat))),
+                        "accuracy": rnd.choice([4, 6, 8, 12, 18])}
+                try:
+                    self.add_finding(player, body, now=now - rnd.uniform(0, 9) * 86400 - k * 60, photo_optional=True)
+                    made += 1
+                except ApiError:
+                    pass
+        return made
+
+    def clear_demo(self):
+        with self.lock, self.db() as c:
+            ids = [r[0] for r in c.execute("SELECT id FROM players WHERE is_demo=1")]
+            q = ",".join("?" * len(ids))
+            fids = [r[0] for r in c.execute(f"SELECT id FROM findings WHERE player_id IN ({q})", ids)]
+            fq = ",".join("?" * len(fids))
+            # confirmations real players made of demo findings go too
+            fids += [r[0] for r in c.execute(f"SELECT id FROM findings WHERE verify_of IN ({fq})", fids)]
+            fq = ",".join("?" * len(fids))
+            c.execute(f"DELETE FROM events WHERE player_id IN ({q}) OR finding_id IN ({fq})", ids + fids)
+            c.execute(f"DELETE FROM findings WHERE id IN ({fq})", fids)
+            c.execute(f"DELETE FROM badges WHERE player_id IN ({q})", ids)
+            c.execute(f"DELETE FROM players WHERE id IN ({q})", ids)
+            return len(ids)
+
+
+class Handler(BaseHTTPRequestHandler):
+    game: Game = None
+    server_version = "RawdahQuest/1.0"
+
+    def log_message(self, fmt, *args):
+        if not getattr(self.server, "quiet", False):
+            super().log_message(fmt, *args)
+
+    def _send(self, status, body, ctype, extra=None):
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _json(self, obj, status=200):
+        self._send(status, json.dumps(obj, ensure_ascii=False).encode(), "application/json; charset=utf-8",
+                   {"Cache-Control": "no-store"})
+
+    def _player(self, required=True):
+        p = self.game.player_by_token(self.headers.get("X-Token"))
+        if not p and required:
+            raise ApiError(401, "unauthorized")
+        return p
+
+    def _body(self):
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise ApiError(400, "bad_request")
+        if n > MAX_BODY:
+            raise ApiError(413, "photo_too_large")
+        try:
+            data = json.loads(self.rfile.read(n) or b"{}")
+        except ValueError:
+            raise ApiError(400, "bad_request")
+        if not isinstance(data, dict):
+            raise ApiError(400, "bad_request")
+        return data
+
+    def _base_url(self):
+        proto = self.headers.get("X-Forwarded-Proto", "http")
+        return f"{proto}://{self.headers.get('Host', 'localhost')}"
+
+    def _file(self, path, cache):
+        if not path.is_file():
+            return self._json({"error": "not_found"}, 404)
+        ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        if path.suffix == ".webmanifest":
+            ctype = "application/manifest+json"
+        if ctype.startswith("text/") or ctype.endswith(("json", "javascript")):
+            ctype += "; charset=utf-8"
+        self._send(200, path.read_bytes(), ctype, {"Cache-Control": cache})
+
+    def _route(self, method):
+        url = urlparse(self.path)
+        path, q = url.path, parse_qs(url.query)
+        g = self.game
+        if method == "POST":
+            if path == "/api/players":
+                b = self._body()
+                created = g.create_player(b.get("name"), b.get("avatar"))
+                player = g.player_by_token(created["token"])
+                return self._json({"token": created["token"], "me": g.profile(player)}, 201)
+            if path == "/api/findings":
+                return self._json(g.add_finding(self._player(), self._body()), 201)
+            raise ApiError(404, "not_found")
+
+        if path == "/api/me":
+            return self._json(g.profile(self._player()))
+        if path == "/api/config":
+            return self._json({"max_accuracy": g.max_accuracy, "verify_range": VERIFY_RANGE_M,
+                               "levels": LEVELS, "rarity_points": RARITY_POINTS})
+        if path == "/api/findings":
+            p = self._player(required=False)
+            return self._json(g.findings(p["id"] if p else None))
+        if path == "/api/leaderboard":
+            p = self._player(required=False)
+            period = "week" if q.get("period", [""])[0] == "week" else "all"
+            return self._json(g.leaderboard(period, p["id"] if p else None))
+        if path == "/api/stats":
+            return self._json(g.species_counts())
+        if path == "/api/export.csv":
+            return self._send(200, g.export_csv(self._base_url()).encode("utf-8"), "text/csv; charset=utf-8",
+                              {"Content-Disposition": 'attachment; filename="rawdah-findings.csv"'})
+        if path == "/api/export.geojson":
+            return self._send(200, json.dumps(g.export_geojson(self._base_url()), ensure_ascii=False).encode(),
+                              "application/geo+json",
+                              {"Content-Disposition": 'attachment; filename="rawdah-findings.geojson"'})
+        if path.startswith("/api/"):
+            raise ApiError(404, "not_found")
+        m = re.fullmatch(r"/photos/([a-f0-9]{32}\.jpg)", path)
+        if m:
+            return self._file(g.photo_dir / m.group(1), "public, max-age=31536000, immutable")
+        rel = "index.html" if path == "/" else path.lstrip("/")
+        target = (STATIC / rel).resolve()
+        if STATIC not in target.parents:
+            raise ApiError(404, "not_found")
+        return self._file(target, "no-cache")
+
+    def _handle(self, method):
+        try:
+            self._route(method)
+        except ApiError as e:
+            self._json({"error": e.code, **e.extra}, e.status)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as e:  # keep the server up, report a clean 500
+            self.log_error("unhandled: %r", e)
+            self._json({"error": "server_error"}, 500)
+
+    def do_GET(self):
+        self._handle("GET")
+
+    def do_HEAD(self):
+        self._handle("GET")
+
+    def do_POST(self):
+        self._handle("POST")
+
+
+def make_server(game, host="0.0.0.0", port=8000, quiet=False):
+    handler = type("BoundHandler", (Handler,), {"game": game})
+    srv = ThreadingHTTPServer((host, port), handler)
+    srv.daemon_threads = True
+    srv.quiet = quiet
+    return srv
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Rawdah Quest: find the plants of your neighbourhood gardens")
+    ap.add_argument("--host", default="0.0.0.0")
+    ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--data", default=str(ROOT / "data"), help="folder for the database and photos")
+    ap.add_argument("--max-accuracy", type=float, default=50.0,
+                    help="reject findings whose GPS accuracy is worse than this many metres")
+    ap.add_argument("--seed-demo", metavar="LAT,LNG", help="add demo players and findings around a point, then exit")
+    ap.add_argument("--clear-demo", action="store_true", help="remove demo players and their findings, then exit")
+    args = ap.parse_args()
+
+    game = Game(args.data, args.max_accuracy)
+    if args.clear_demo:
+        print(f"Removed {game.clear_demo()} demo players")
+        return
+    if args.seed_demo:
+        lat, lng = (float(x) for x in args.seed_demo.split(","))
+        print(f"Added {game.seed_demo(lat, lng)} demo findings around {lat},{lng}")
+        return
+    srv = make_server(game, args.host, args.port)
+    print(f"Rawdah Quest is running on http://localhost:{args.port}  (data in {game.data_dir})")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("\nBye")
+
+
+if __name__ == "__main__":
+    main()
