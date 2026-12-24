@@ -94,6 +94,32 @@ class GameTest(unittest.TestCase):
         self.assertEqual(self.g.profile(self.b)["score"], 25 + 30 + 50 + 10)  # nothing left from the removed find
         self.player("Noura")  # the name is free again
 
+    def test_admin_removes_a_wrong_find(self):
+        wrong = self.g.add_finding(self.a, find("taif_rose"), now=T0)
+        kept = self.g.add_finding(self.a, find("neem"), now=T0 + 60)["finding_id"]
+        self.g.add_finding(self.b, find("taif_rose", verify_of=wrong["finding_id"]), now=T0 + 60)
+        self.assertIn("legend", self.g.profile(self.a)["badges"])
+        self.assertEqual(self.g.remove_finding(wrong["finding_id"]), {"removed": wrong["finding_id"], "confirmations": 1})
+        self.assertEqual([f["id"] for f in self.g.findings()], [kept])
+        self.assertIsNone(self.g.load_photo(wrong["photo"].split("/")[-1]))
+        me = self.g.profile(self.a)
+        self.assertEqual((me["score"], me["species"], me["badges"]), (10 + 30 + 20 + 10, {"neem": 1}, ["first_find"]))
+        self.assertEqual((self.g.profile(self.b)["score"], self.g.profile(self.b)["badges"]), (0, []))
+        for bad, code in ((wrong["finding_id"], "not_found"), ("1", "bad_request"), (None, "bad_request"), (True, "bad_request")):
+            self.assertEqual(self.code(self.g.remove_finding, bad), code)
+        self.g.add_finding(self.b, find("taif_rose"), now=T0 + 120)  # the spot is free again
+
+    def test_admin_password(self):
+        for unset in ("", "short"):
+            self.g.admin_key = unset
+            self.assertEqual(self.code(self.g.check_admin, unset, now=T0), "admin_off")
+        self.g.admin_key = "كلمة سر طويلة"
+        self.g.check_admin("كلمة سر طويلة ", now=T0)
+        for wrong in ["", None, 5, "x"] + ["guess"] * 6:
+            self.assertEqual(self.code(self.g.check_admin, wrong, now=T0), "admin_wrong")
+        self.assertEqual(self.code(self.g.check_admin, "كلمة سر طويلة", now=T0 + 1), "admin_wait")
+        self.g.check_admin("كلمة سر طويلة", now=T0 + 601)
+
     def test_rejects_bad_input(self):
         self.assertEqual(self.code(self.g.add_finding, self.a, find("date_palm", acc=80), now=T0), "gps_weak")
         self.assertEqual(self.code(self.g.add_finding, self.a, find("triffid"), now=T0), "bad_plant")
@@ -166,6 +192,14 @@ class HttpTest(unittest.TestCase):
         self.addCleanup(self.srv.server_close)
         self.addCleanup(self.srv.shutdown)
         self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
+
+    def test_admin_needs_the_password(self):
+        self.assertEqual(self.call("/admin")[0], 200)
+        self.assertEqual(self.call("/api/admin/remove", {"id": 1})[0], 503)
+        self.srv.RequestHandlerClass.game.admin_key = "long enough key"
+        self.assertEqual(self.call("/api/admin/remove", {"id": 1})[0], 403)
+        self.assertEqual(self.call("/api/admin/remove", {"id": 1, "key": "long enough key"})[0], 404)
+        self.assertEqual(self.call("/api/admin/check", {"key": "long enough key"})[0], 200)
 
     def call(self, path, body=None, token=None):
         req = urllib.request.Request(self.base + path, data=json.dumps(body).encode() if body else None,

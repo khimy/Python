@@ -136,6 +136,12 @@ Download `/api/export.csv` now and then as a backup.
 
 `POST /api/me/delete` with a player's `X-Token` removes that player and everything they logged.
 
+## Removing wrong finds
+
+Open `/admin` and sign in with the password in the `RAWDAH_ADMIN_KEY` environment variable (at least
+12 characters; without it the page stays closed). Removing a find deletes its photo, its
+confirmations and the points and badges they gave. This cannot be undone.
+
 ## Changing the plant list
 
 Edit `static/plants.json`. Each entry has an id, English, Arabic and scientific names, a `type`

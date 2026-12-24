@@ -21,7 +21,8 @@ _game = Game(os.environ.get("RAWDAH_DATA", "/tmp/rawdah"),
              demo=os.environ.get("RAWDAH_DEMO", "0" if _remote else "1") == "1",
              recogniser=choose(PLANTS, on_vercel=True),
              identify_per_day=int(os.environ.get("RAWDAH_IDENTIFY_PER_DAY", "500")),
-             remote=_remote)
+             remote=_remote,
+             admin_key=os.environ.get("RAWDAH_ADMIN_KEY", ""))
 
 
 class handler(Handler):

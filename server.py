@@ -9,10 +9,12 @@ import argparse
 import base64
 import csv
 import hashlib
+import hmac
 import io
 import json
 import math
 import mimetypes
+import os
 import random
 import re
 import secrets
@@ -43,6 +45,9 @@ MAX_PHOTO = 2_500_000
 MIN_SECONDS_BETWEEN_FINDS = 5
 IDENTIFY_PER_PLAYER = 40   # photo recognitions a day, to share a free allowance or cap a paid one
 IDENTIFY_PER_DAY = 500
+ADMIN_KEY_MIN = 12         # shorter admin passwords are refused
+ADMIN_TRIES = 10           # wrong passwords allowed in ADMIN_WINDOW_S before a pause
+ADMIN_WINDOW_S = 600
 
 PLANTS = {p["id"]: p for p in json.loads((STATIC / "plants.json").read_text("utf-8"))}
 
@@ -113,7 +118,7 @@ def streak_days(days, today):
 
 class Game:
     def __init__(self, data_dir, max_accuracy=50.0, demo=False, recogniser=None, identify_per_day=IDENTIFY_PER_DAY,
-                 remote=None):
+                 remote=None, admin_key=""):
         self.demo = demo  # hosted demo: visitors may ask for sample players near them
         self.data_dir = Path(data_dir)
         self.photo_dir = self.data_dir / "photos"
@@ -124,6 +129,8 @@ class Game:
         self.max_accuracy = max_accuracy
         self.recogniser = recogniser
         self.identify_per_day = identify_per_day
+        self.admin_key = admin_key.strip()
+        self.admin_misses = []
         self.lock = threading.Lock()
         self.extra = {}  # species players found that are not in plants.json
         with self.db() as c:
@@ -576,8 +583,13 @@ class Game:
         # confirmations others made of these finds go too, with the points they gave
         rows = c.execute("SELECT id, photo FROM findings WHERE player_id=? OR verify_of IN"
                          " (SELECT id FROM findings WHERE player_id=?)", (pid, pid)).fetchall()
+        self._remove_findings(c, rows)
+        for table in ("events", "badges", "identifications"):
+            c.execute(f"DELETE FROM {table} WHERE player_id=?", (pid,))
+        c.execute("DELETE FROM players WHERE id=?", (pid,))
+
+    def _remove_findings(self, c, rows):
         c.executemany("DELETE FROM events WHERE finding_id=?", [(r["id"],) for r in rows])
-        c.execute("DELETE FROM events WHERE player_id=?", (pid,))
         c.executemany("DELETE FROM findings WHERE id=?",
                       [(r["id"],) for r in sorted(rows, key=lambda r: -r["id"])])  # confirmations first
         for name in [r["photo"] for r in rows if r["photo"]]:
@@ -585,9 +597,35 @@ class Game:
                 c.execute("DELETE FROM photos WHERE name=?", (name,))
             else:
                 (self.photo_dir / name).unlink(missing_ok=True)
-        for table in ("badges", "identifications"):
-            c.execute(f"DELETE FROM {table} WHERE player_id=?", (pid,))
-        c.execute("DELETE FROM players WHERE id=?", (pid,))
+
+    # ---- admin ---------------------------------------------------------
+    def check_admin(self, key, now=None):
+        now = now or time.time()
+        if len(self.admin_key) < ADMIN_KEY_MIN:
+            raise ApiError(503, "admin_off")
+        self.admin_misses = [t for t in self.admin_misses if now - t < ADMIN_WINDOW_S]
+        if len(self.admin_misses) >= ADMIN_TRIES:
+            raise ApiError(429, "admin_wait")
+        if not isinstance(key, str) or not hmac.compare_digest(key.strip().encode(), self.admin_key.encode()):
+            self.admin_misses.append(now)
+            raise ApiError(403, "admin_wrong")
+
+    def remove_finding(self, finding_id):
+        """Take a wrong find off the map with its photo, its confirmations and the points they all gave."""
+        if type(finding_id) is not int:
+            raise ApiError(400, "bad_request")
+        with self.lock, self.db(write=True) as c:
+            if not c.execute("SELECT 1 FROM findings WHERE id=? AND verify_of IS NULL", (finding_id,)).fetchone():
+                raise ApiError(404, "not_found")
+            rows = c.execute("SELECT id, player_id, photo FROM findings WHERE id=? OR verify_of=?",
+                             (finding_id, finding_id)).fetchall()
+            self._remove_findings(c, rows)
+            for pid in {r["player_id"] for r in rows}:
+                s = self.stats(c, pid)
+                # streak badges stay: a streak that has ended cannot be worked out again
+                lost = set(s["badges"]) - set(self._earned_badges(s)) - {"streak_3", "streak_7"}
+                c.executemany("DELETE FROM badges WHERE player_id=? AND badge_id=?", [(pid, b) for b in lost])
+        return {"removed": finding_id, "confirmations": len(rows) - 1}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -662,6 +700,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(g.add_finding(self._player(), self._body()), 201)
             if path == "/api/identify":
                 return self._json(g.identify(self._player(), self._body(), self.headers))
+            if path in ("/api/admin/check", "/api/admin/remove"):
+                b = self._body()
+                g.check_admin(b.get("key"))
+                return self._json({"ok": True} if path.endswith("check") else g.remove_finding(b.get("id")))
             if path == "/api/me/delete":
                 return self._json(g.delete_player(self._player()))
             if path == "/api/demo/seed":
@@ -706,8 +748,8 @@ class Handler(BaseHTTPRequestHandler):
             if not raw:
                 raise ApiError(404, "not_found")
             return self._send(200, raw, "image/jpeg",
-                              {"Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable"})
-        rel = "index.html" if path == "/" else path.lstrip("/")
+                              {"Cache-Control": "public, max-age=31536000, s-maxage=600, immutable"})
+        rel = {"/": "index.html", "/admin": "admin.html"}.get(path) or path.lstrip("/")
         target = (STATIC / rel).resolve()
         if STATIC not in target.parents:
             raise ApiError(404, "not_found")
@@ -758,7 +800,7 @@ def main():
     args = ap.parse_args()
 
     game = Game(args.data, args.max_accuracy, demo=args.demo, recogniser=choose(PLANTS),
-                identify_per_day=args.identify_per_day)
+                identify_per_day=args.identify_per_day, admin_key=os.environ.get("RAWDAH_ADMIN_KEY", ""))
     if args.clear_demo:
         print(f"Removed {game.clear_demo()} demo players")
         return
