@@ -25,7 +25,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from recognise import RecogniseError, Recogniser
+from recognise import RecogniseError, choose
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
@@ -41,7 +41,7 @@ PIONEER_POINTS = 30     # first player ever to log a species
 MAX_BODY = 4 * 1024 * 1024
 MAX_PHOTO = 2_500_000
 MIN_SECONDS_BETWEEN_FINDS = 5
-IDENTIFY_PER_PLAYER = 40   # photo recognitions a day: each one costs money
+IDENTIFY_PER_PLAYER = 40   # photo recognitions a day, to share a free allowance or cap a paid one
 IDENTIFY_PER_DAY = 500
 
 PLANTS = {p["id"]: p for p in json.loads((STATIC / "plants.json").read_text("utf-8"))}
@@ -179,10 +179,10 @@ class Game:
         try:
             result = self.recogniser.identify(raw, headers)
         except RecogniseError as e:
-            if e.code == "ai_unavailable":  # nothing was recognised, so it does not use up the allowance
+            if e.code != "ai_no_answer":  # nothing was recognised, so it does not use up the allowance
                 with self.lock, self.db() as c:
                     c.execute("DELETE FROM identifications WHERE id=?", (iid,))
-            raise ApiError(503 if e.code == "ai_unavailable" else 422, e.code)
+            raise ApiError({"ai_unavailable": 503, "ai_limit": 429}.get(e.code, 422), e.code)
         with self.lock, self.db() as c:
             c.execute("UPDATE identifications SET result=? WHERE id=?", (json.dumps(result, ensure_ascii=False), iid))
         return {"id": iid, "photo": result["photo"], "attributes": result["attributes"],
@@ -701,10 +701,10 @@ def main():
     ap.add_argument("--seed-demo", metavar="LAT,LNG", help="add demo players and findings around a point, then exit")
     ap.add_argument("--clear-demo", action="store_true", help="remove demo players and their findings, then exit")
     ap.add_argument("--identify-per-day", type=int, default=IDENTIFY_PER_DAY,
-                    help="most photo recognitions to pay for per day, all players together")
+                    help="most photo recognitions per day, all players together")
     args = ap.parse_args()
 
-    game = Game(args.data, args.max_accuracy, demo=args.demo, recogniser=Recogniser(PLANTS),
+    game = Game(args.data, args.max_accuracy, demo=args.demo, recogniser=choose(PLANTS),
                 identify_per_day=args.identify_per_day)
     if args.clear_demo:
         print(f"Removed {game.clear_demo()} demo players")

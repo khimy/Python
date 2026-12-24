@@ -1,18 +1,21 @@
-"""Plant recognition from a photo.
+"""Plant recognition from a photo, with a choice of two services.
 
-Sends the photo to a vision model together with the game's plant list and gets back what the
-plant looks like (growth form, leaves, flowers, fruit, stem) and which species that points to,
-whether or not the species is in the list. Scientific names outside the list are checked against
+PlantNet    https://my.plantnet.org, a plant identification service that is free for 500 photos a
+            day. Needs PLANTNET_API_KEY and no extra packages. Used whenever its key is set.
+Recogniser  Claude, a paid AI vision model that also describes what it saw. Needs the `anthropic`
+            package (see requirements.txt) and a credential.
+
+Both cover the plants in the game's list and any other plant. Scientific names are checked against
 the GBIF catalogue, so an invented name is dropped and an old name becomes the current one.
-
-Needs the `anthropic` package (see requirements.txt) and a credential. Without either one,
-`Recogniser.available()` is False and players pick the species themselves.
+Without either service, players pick the species themselves.
 """
 import base64
 import json
 import os
 import re
+import secrets
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -28,6 +31,9 @@ GATEWAY_MODEL = "anthropic/claude-opus-5.6"
 GBIF_URL = "https://api.gbif.org/v1/species/match?"
 TIMEOUT_S = 50  # stays under the 60 s limit in vercel.json
 
+PLANTNET_URL = "https://my-api.plantnet.org/v2/identify/all?"
+GBIF_NAMES_URL = "https://api.gbif.org/v1/species/%d/vernacularNames?limit=300"
+
 TYPES = ["tree", "shrub", "flower", "herb", "succulent"]
 FORMS = ["palm", "fanpalm", "tree", "acacia", "conifer", "shrub", "flower", "herb", "succulent", "cactus", "grass"]
 PARTS = ["growth", "leaf", "flower", "fruit", "stem"]
@@ -35,7 +41,8 @@ STATUSES = ["native", "cultivated", "unusual", "unknown"]
 
 
 class RecogniseError(Exception):
-    """code is 'ai_unavailable' (try later) or 'ai_no_answer' (the model gave nothing usable)."""
+    """code is 'ai_unavailable' (try later), 'ai_limit' (the service's daily allowance is used up)
+    or 'ai_no_answer' (the model gave nothing usable)."""
 
     def __init__(self, code, detail=""):
         super().__init__(f"{code}: {detail}")
@@ -145,7 +152,7 @@ def check_name(name):
 class Recogniser:
     def __init__(self, plants, on_vercel=False):
         self.plants = plants
-        self.on_vercel = on_vercel
+        self.on_vercel = on_vercel  # set only to let the paid gateway bill the Vercel account
         self.by_name = {bare_name(p["sci"]): pid for pid, p in plants.items()}
         self.schema = _schema(list(plants))
         self.system = PROMPT + "\n".join(
@@ -244,3 +251,120 @@ class Recogniser:
                 out.append({"plant": plant, "confidence": max(0, min(100, int(g["confidence"])))})
         out.sort(key=lambda c: -c["confidence"])
         return {"photo": photo if out else "unclear", "attributes": attributes, "candidates": out}
+
+
+# family -> (type, drawing) where the family settles it; anything else is "other"
+FAMILIES = {
+    "Arecaceae": ("tree", "palm"), "Cactaceae": ("succulent", "cactus"), "Crassulaceae": ("succulent", "succulent"),
+    "Asphodelaceae": ("succulent", "succulent"), "Aizoaceae": ("succulent", "succulent"),
+    "Cupressaceae": ("tree", "conifer"), "Pinaceae": ("tree", "conifer"), "Araucariaceae": ("tree", "conifer"),
+    "Casuarinaceae": ("tree", "conifer"), "Poaceae": ("herb", "grass"), "Cyperaceae": ("herb", "grass"),
+    "Lamiaceae": ("herb", "herb"),
+}
+# Pl@ntNet's organ -> what that says about the photo
+ORGANS = {
+    "leaf": {"part": "leaf", "en": "Clear in your photo", "ar": "واضحة في صورتك"},
+    "flower": {"part": "flower", "en": "Clear in your photo", "ar": "واضحة في صورتك"},
+    "fruit": {"part": "fruit", "en": "Clear in your photo", "ar": "واضحة في صورتك"},
+    "bark": {"part": "stem", "en": "Bark clear in your photo", "ar": "اللحاء واضح في صورتك"},
+    "habit": {"part": "growth", "en": "Whole plant in your photo", "ar": "النبتة كاملة في صورتك"},
+}
+ARABIC = re.compile(r"[\u0600-\u06ff]")
+
+
+def english_name(gbif_id):
+    """The most used English name in GBIF, or "" if there is none or it cannot be reached."""
+    try:
+        with urllib.request.urlopen(GBIF_NAMES_URL % int(gbif_id), timeout=5) as r:
+            rows = json.load(r)["results"]
+        names = [_clean(n["vernacularName"], 50) for n in rows if n.get("language") == "eng"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+    if not names:
+        return ""
+    counts = {}
+    for n in names:
+        counts[n.lower()] = counts.get(n.lower(), 0) + 1
+    best = max(names, key=lambda n: counts[n.lower()])
+    return best[:1].upper() + best[1:]
+
+
+class PlantNet:
+    MIN_SCORE = 0.05  # below this a suggestion is noise
+
+    def __init__(self, plants, key):
+        self.plants = plants
+        self.key = key
+        self.by_name = {bare_name(p["sci"]): pid for pid, p in plants.items()}
+
+    def available(self, headers=None):
+        return bool(self.key)
+
+    def identify(self, jpeg, headers=None):
+        # Names come back in one language per request: ask for Arabic here, English comes from GBIF.
+        url = PLANTNET_URL + urllib.parse.urlencode({"api-key": self.key, "lang": "ar", "nb-results": 3})
+        edge = secrets.token_hex(16)
+        body = (f'--{edge}\r\nContent-Disposition: form-data; name="organs"\r\n\r\nauto\r\n'
+                f'--{edge}\r\nContent-Disposition: form-data; name="images"; filename="plant.jpg"\r\n'
+                "Content-Type: image/jpeg\r\n\r\n").encode() + jpeg + f"\r\n--{edge}--\r\n".encode()
+        request = urllib.request.Request(url, data=body, headers={
+            "Content-Type": f"multipart/form-data; boundary={edge}", "User-Agent": "RawdahQuest/1.0"})
+        try:
+            with urllib.request.urlopen(request, timeout=25) as r:
+                raw = json.load(r)
+        except urllib.error.HTTPError as e:
+            e.close()
+            if e.code == 404:  # how Pl@ntNet says "this is not a plant"
+                return {"photo": "not_a_plant", "attributes": [], "candidates": []}
+            print(f"recognition failed: Pl@ntNet HTTP {e.code}", file=sys.stderr)  # never log the URL: it holds the key
+            raise RecogniseError("ai_limit" if e.code == 429 else "ai_unavailable", f"HTTP {e.code}")
+        except (OSError, ValueError) as e:
+            print(f"recognition failed: Pl@ntNet {type(e).__name__}", file=sys.stderr)
+            raise RecogniseError("ai_unavailable", type(e).__name__)
+        try:
+            return self.tidy(raw)
+        except (ValueError, KeyError, TypeError, AttributeError) as e:
+            raise RecogniseError("ai_no_answer", type(e).__name__)
+
+    def tidy(self, raw):
+        guesses = [g for g in raw["results"][:3] if float(g["score"]) >= self.MIN_SCORE]
+        with ThreadPoolExecutor(3) as pool:
+            plants = list(pool.map(self._plant, guesses))
+        out, seen = [], set()
+        for g, plant in zip(guesses, plants):
+            if plant and plant["id"] not in seen:
+                seen.add(plant["id"])
+                out.append({"plant": plant, "confidence": max(1, min(100, round(float(g["score"]) * 100)))})
+        organs = [ORGANS[o["organ"]] for o in raw.get("predictedOrgans") or [] if o.get("organ") in ORGANS]
+        return {"photo": "plant" if out else "unclear", "attributes": organs if out else [], "candidates": out}
+
+    def _plant(self, guess):
+        species = guess["species"]
+        sci = species["scientificNameWithoutAuthor"]
+        pid = self.by_name.get(bare_name(sci))
+        if pid:
+            return {"id": pid}
+        name = check_name(sci)
+        if not name:
+            return None
+        pid = self.by_name.get(bare_name(name))
+        if pid:
+            return {"id": pid}
+        common = [_clean(n, 50) for n in species.get("commonNames") or []]
+        name_en = english_name((guess.get("gbif") or {}).get("id")) or name
+        family = _clean((species.get("family") or {}).get("scientificNameWithoutAuthor"), 40)
+        kind, form = FAMILIES.get(family, ("other", "shrub"))
+        return {
+            "id": "x_" + re.sub(r"[^a-z]+", "_", name.lower()).strip("_"), "sci": name, "name_en": name_en,
+            "name_ar": next((n for n in common if ARABIC.search(n)), name_en), "type": kind, "form": form,
+            "c1": "#4c9a52", "c2": "", "fact_en": f"A member of the {family} family." if family else "",
+            "fact_ar": f"من الفصيلة {family}." if family else "", "saudi_status": "unknown",
+            "rarity": "uncommon", "extra": True}
+
+
+def choose(plants, on_vercel=False):
+    """The free service when its key is set, otherwise the paid one if it has been set up."""
+    key = os.environ.get("PLANTNET_API_KEY", "").strip()
+    if key:
+        return PlantNet(plants, key)
+    return Recogniser(plants, on_vercel=on_vercel and os.environ.get("RAWDAH_PAID_AI") == "1")

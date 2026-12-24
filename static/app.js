@@ -28,7 +28,7 @@
       log_title: 'Log a plant', log_sub: 'Take a photo, choose the species, and we pin the exact spot.',
       log_sub_ai: 'Take a photo. We recognise the plant and pin the exact spot.',
       scan: ['Looking at the shape…', 'Reading the leaves…', 'Checking flowers and fruit…', 'Comparing species…'],
-      id_title: 'We think it is', id_unsure: 'Not certain. Which one looks right?', id_seen: 'What we saw', id_other: 'Choose it myself', id_new: 'New to the book',
+      id_title: 'We think it is', id_unsure: 'Not certain. Which one looks right?', id_seen: 'What we saw', id_check: 'Check it has these features', type_other: 'Other plants', id_other: 'Choose it myself', id_new: 'New to the book',
       id_strong: 'Strong match', id_likely: 'Likely', id_possible: 'Possible',
       id_not_a_plant: 'No plant found in this photo. Retake it, or choose the species yourself.', id_unclear: 'Could not recognise this one. Try a closer photo of a leaf or flower, or choose it yourself.',
       id_failed: 'Recognition is not available right now. Choose the species yourself.', id_limit: 'Recognition has reached its limit for today. Choose the species yourself.',
@@ -83,7 +83,7 @@
       log_title: 'سجّل نبتة', log_sub: 'التقط صورة واختر النوع وسنحدد الموقع بدقة.',
       log_sub_ai: 'التقط صورة وسنتعرّف على النبتة ونحدد موقعها بدقة.',
       scan: ['ننظر إلى الشكل…', 'نتفحّص الأوراق…', 'نبحث عن الأزهار والثمار…', 'نقارن الأنواع…'],
-      id_title: 'نظن أنها', id_unsure: 'لسنا متأكدين. أيّها الأقرب؟', id_seen: 'ما لاحظناه', id_other: 'سأختارها بنفسي', id_new: 'جديدة على الكتاب',
+      id_title: 'نظن أنها', id_unsure: 'لسنا متأكدين. أيّها الأقرب؟', id_seen: 'ما لاحظناه', id_check: 'تأكد من هذه الصفات', type_other: 'نباتات أخرى', id_other: 'سأختارها بنفسي', id_new: 'جديدة على الكتاب',
       id_strong: 'تطابق قوي', id_likely: 'مرجّح', id_possible: 'محتمل',
       id_not_a_plant: 'لم نجد نبتة في الصورة. أعد التصوير أو اختر النوع بنفسك.', id_unclear: 'لم نتعرّف على هذه النبتة. صوّر ورقة أو زهرة عن قرب، أو اختر النوع بنفسك.',
       id_failed: 'خدمة التعرّف غير متاحة الآن. اختر النوع بنفسك.', id_limit: 'وصلت خدمة التعرّف إلى حدّها اليومي. اختر النوع بنفسك.',
@@ -362,7 +362,7 @@
       ${rarityBadge(p)}
       <h1>${esc(pname(p))}</h1><p class="sci">${esc(p.sci)}</p>
       ${p.fact_en ? `<div class="fact">${esc((S.lang === 'ar' && p.fact_ar) || p.fact_en)}</div>` : ''}
-      ${statusLine(p)}
+      ${statusLine(p)}${p.traits ? `<div class="step">${esc(t('id_check'))}</div>${seenList(p.traits)}` : ''}
       <div class="meta">
         <div><span>${esc(t('worth'))}</span><b>${esc(t('pts', { n: S.cfg.rarity_points[p.rarity] ?? '' }))}</b></div>
         <div><span>${esc(t('my_count'))}</span><b>${mine || esc(t('not_yet'))}</b></div>
@@ -385,7 +385,7 @@
       <div class="step" id="st-species"><i>2</i>${esc(t('step_species'))}</div>
       ${verify ? `<div class="fixed-plant">${plantArt(vp)}<div><b>${esc(pname(vp))}</b><small class="sci">${esc(vp.sci)}</small></div></div>`
         : `<div id="ident" aria-live="polite"></div><button type="button" class="linkish" id="pick-self" hidden>${esc(t('id_other'))}</button>
-        <div id="pick-box"><input class="search" id="cap-search" type="search" placeholder="${esc(t('search'))}"><div class="picker" id="picker"></div></div>`}
+        <div id="traits"></div><div id="pick-box"><input class="search" id="cap-search" type="search" placeholder="${esc(t('search'))}"><div class="picker" id="picker"></div></div>`}
       <div class="step" id="st-gps"><i>3</i>${esc(t('step_gps'))}</div>
       <div class="gps-box" id="gps-box"><div class="gps-ring" id="gps-ring">…</div><div><b id="gps-msg"></b><span id="gps-coords"></span></div></div>
       <button type="button" class="btn ${verify ? 'green' : 'primary'}" id="cap-submit"></button>
@@ -394,7 +394,7 @@
     if (!verify) {
       $('#cap-search').oninput = e => { c.q = e.target.value.trim().toLowerCase(); renderPicker(); };
       $('#pick-self').onclick = () => { $('#pick-box').hidden = false; $('#pick-self').hidden = true; renderPicker(); };
-      renderPicker(); renderIdent();
+      renderPicker(); renderIdent(); markGuess();
     }
     $('#cap-submit').onclick = submitCapture;
     updateCaptureGps(); refreshFix();
@@ -412,7 +412,11 @@
   }
   // ------------------------------------------------------------ recognition from the photo
   const grade = n => (n >= 80 ? 'strong' : n >= 55 ? 'likely' : 'possible');
-  function markGuess() { $$('#ident .guess').forEach(b => b.classList.toggle('on', b.dataset.id === S.cap?.plantId)); }
+  function markGuess() {
+    const id = S.cap?.plantId, box = $('#traits'), p = S.byId[id];
+    $$('#ident .guess').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+    if (box) box.innerHTML = p?.traits ? `<p class="id-head small">${esc(t('id_check'))}</p>${seenList(p.traits)}` : '';
+  }
   function renderIdent() {
     const c = S.cap, el = $('#ident'); if (!c || !el) return;
     const got = c.ident?.candidates?.length, waiting = c.idState === 'scan', ask = S.cfg.recognition && !c.photo && !c.plantId;
@@ -622,7 +626,7 @@
     $('#col-sub').textContent = t('col_sub', { n: found, total: S.plants.length });
     $('#col-ring-n').textContent = `${found}/${S.plants.length}`;
     requestAnimationFrame(() => { $('#col-ring-arc').style.strokeDashoffset = 119.4 * (1 - found / Math.max(1, S.plants.length)); });
-    $('#col-filters').innerHTML = ['all', ...TYPES].map(k => `<button type="button" class="${S.colFilter === k ? 'on' : ''}" data-k="${k}">${esc(t(k === 'all' ? 'all' : 'type_' + k))}</button>`).join('');
+    $('#col-filters').innerHTML = ['all', ...TYPES, ...(S.extra.some(p => p.type === 'other') ? ['other'] : [])].map(k => `<button type="button" class="${S.colFilter === k ? 'on' : ''}" data-k="${k}">${esc(t(k === 'all' ? 'all' : 'type_' + k))}</button>`).join('');
     $$('#col-filters button').forEach(b => b.onclick = () => { S.colFilter = b.dataset.k; renderCollection(); });
     const order = { common: 0, uncommon: 1, rare: 2, legendary: 3 };
     const extras = S.extra.filter(p => mine[p.id]).length;

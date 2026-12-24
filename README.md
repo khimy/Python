@@ -47,31 +47,33 @@ the same demo behaviour locally.
 
 ## Automatic plant recognition
 
-After a photo is taken, the app shows what it could see (shape, leaves, flowers, fruit, stem) and up
-to three likely species with how sure it is. A good match is selected for the player, who can change
-it or choose from the book. It recognises the 39 listed Saudi plants and any other plant. Plants
-outside the book can be logged too: they are worth 25 points, join the book for everyone and earn
-the Discoverer badge.
+After a photo is taken, the app suggests up to three species with how sure it is, names the plant
+part it could see, and lists the features to check (leaves, flowers, fruit, stem, shape). A good
+match is selected for the player, who can change it or choose from the book. It covers the 39 listed
+Saudi plants and any other plant. Plants outside the book can be logged too: they are worth 25
+points, join the book for everyone and earn the Discoverer badge.
 
-The photo is sent to Claude, an AI vision model, by `recognise.py`. Scientific names outside the book
-are checked against the [GBIF](https://www.gbif.org) catalogue: names that do not exist are dropped
-and old names become the current ones. Only the name is sent to GBIF.
+`recognise.py` can use one of two services:
 
-To turn it on when running `server.py`:
+| | Pl@ntNet (used when its key is set) | Claude |
+| --- | --- | --- |
+| Cost | Free for 500 photos a day, then it stops until midnight UTC | Paid per photo |
+| Describes what it saw | Only which part of the plant | Yes, in English and Arabic |
+| Set up | Get a key at https://my.plantnet.org and set `PLANTNET_API_KEY` | `pip install -r requirements.txt` (Python 3.10+), then `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart` |
 
 ```bash
-pip install -r requirements.txt
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
-python server.py
+PLANTNET_API_KEY=your-key python server.py
 ```
 
-On Vercel no key is needed: the project signs in to Vercel AI Gateway by itself, once the account
-has a payment card or credit there. An `ANTHROPIC_API_KEY` or `AI_GATEWAY_API_KEY` environment
-variable in the project settings is used instead if you add one.
+On Vercel, add `PLANTNET_API_KEY` as an environment variable in the project settings and redeploy.
+Never put the key in the code. To use Claude there instead, set `ANTHROPIC_API_KEY`, or set
+`RAWDAH_PAID_AI=1` to bill the Vercel account through AI Gateway.
 
-Each photo is a paid request. To cap the cost, a player gets 40 recognitions a day and all players
-together 500 (`--identify-per-day`; 150 on Vercel, `RAWDAH_IDENTIFY_PER_DAY`). On Vercel the count
-restarts when the function is recycled, so set a budget in AI Gateway for a firm limit. When
+Scientific names outside the book are checked against the [GBIF](https://www.gbif.org) catalogue:
+names that do not exist are dropped and old names become the current ones. Only the name is sent.
+
+A player gets 40 recognitions a day and all players together 500 (`--identify-per-day`, or
+`RAWDAH_IDENTIFY_PER_DAY` on Vercel, where the count restarts when the function is recycled). When
 recognition is off, over its limit or unreachable, players choose the species themselves.
 
 ## How the game works
@@ -118,7 +120,7 @@ Both downloads are also linked from the "Me" tab. Everything is stored in the da
 Edit `static/plants.json`. Each entry has an id, English, Arabic and scientific names, a `type`
 (tree, shrub, flower, herb, succulent), a `rarity`, a one-line fact in both languages, and how it
 is drawn: `form` (palm, fanpalm, tree, acacia, conifer, shrub, flower, herb, succulent, cactus,
-grass) with a foliage colour `c1` and a flower or fruit colour `c2`. Restart the server afterwards.
+grass) with a foliage colour `c1` and a flower or fruit colour `c2`. `traits` lists the features to check. Restart the server afterwards.
 
 ## Project layout
 
@@ -138,7 +140,7 @@ event, switch the tile URL in `static/app.js` to a provider you have an account 
 
 - Recognition can be wrong, above all for look-alike species and distant photos, and its confidence is
   an estimate. Confirmations by other players are the check on it.
-- With recognition on, photos go to an AI service. Tell your players.
+- With recognition on, photos go to the recognition service. Tell your players.
 - A player is a name plus a key kept in that phone's browser. Clearing browser data loses the
   account. There are no passwords or emails.
 - Player names, photos and plant positions are visible to every player, so remind people to stick

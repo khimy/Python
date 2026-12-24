@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import sqlite3
 import tempfile
@@ -7,7 +9,7 @@ from unittest import mock
 
 import recognise
 import server
-from recognise import RecogniseError, Recogniser
+from recognise import PlantNet, RecogniseError, Recogniser
 from server import PLANTS, ApiError, Game
 from tests.test_game import DAY, JPEG, T0, find
 
@@ -101,6 +103,66 @@ class CheckNameTest(unittest.TestCase):
             self.assertEqual(recognise.check_name("Cordia sebestena L."), "Cordia sebestena")
 
 
+def match(name, score, family="Bignoniaceae", common=()):
+    return {"score": score, "gbif": {"id": "1"}, "species": {
+        "scientificNameWithoutAuthor": name, "commonNames": list(common),
+        "family": {"scientificNameWithoutAuthor": family}}}
+
+
+class PlantNetTest(unittest.TestCase):
+    def setUp(self):
+        self.p = PlantNet(PLANTS, "secret-key")
+        for name, fn in (("check_name", lambda n: n), ("english_name", lambda i: "Blue jacaranda")):
+            m = mock.patch.object(recognise, name, side_effect=fn)
+            m.start()
+            self.addCleanup(m.stop)
+
+    def reply(self, body=None, status=None):
+        if status:
+            err = recognise.urllib.error.HTTPError("https://x/?api-key=secret-key", status, "no", {}, None)
+            return mock.patch.object(recognise.urllib.request, "urlopen", side_effect=err)
+        opened = mock.MagicMock()
+        opened.__enter__.return_value.read.return_value = json.dumps(body).encode()
+        return mock.patch.object(recognise.urllib.request, "urlopen", return_value=opened)
+
+    def test_listed_and_other_plants(self):
+        body = {"predictedOrgans": [{"organ": "flower"}], "results": [
+            match("Jacaranda mimosifolia", .71, common=["جكرندا"]), match("Tecoma stans", .2), match("Vitex agnus", .01)]}
+        with self.reply(body) as sent:
+            out = self.p.identify(b"\xff\xd8\xffphoto")
+        self.assertEqual([(c["plant"]["id"], c["confidence"]) for c in out["candidates"]],
+                         [("x_jacaranda_mimosifolia", 71), ("tecoma", 20)])
+        plant = out["candidates"][0]["plant"]
+        self.assertEqual((plant["name_en"], plant["name_ar"], plant["type"]), ("Blue jacaranda", "جكرندا", "other"))
+        self.assertEqual(out["attributes"][0]["part"], "flower")
+        request = sent.call_args.args[0]
+        self.assertIn(b"\xff\xd8\xffphoto\r\n--", request.data)
+        self.assertIn("lang=ar", request.full_url)
+
+    def test_names_fall_back_when_there_is_no_arabic_one(self):
+        with self.reply({"results": [match("Caryota mitis", .9, "Arecaceae", ["Fishtail palm"])]}):
+            plant = self.p.identify(b"x")["candidates"][0]["plant"]
+        self.assertEqual((plant["name_ar"], plant["type"], plant["form"]), ("Blue jacaranda", "tree", "palm"))
+
+    def test_errors(self):
+        with self.reply(status=404):
+            self.assertEqual(self.p.identify(b"x")["photo"], "not_a_plant")
+        for status, code in ((429, "ai_limit"), (401, "ai_unavailable"), (500, "ai_unavailable")):
+            log = io.StringIO()
+            with self.reply(status=status), contextlib.redirect_stderr(log), self.assertRaises(RecogniseError) as cm:
+                self.p.identify(b"x")
+            self.assertEqual(cm.exception.code, code)
+            self.assertNotIn("secret-key", log.getvalue() + str(cm.exception))
+
+    def test_free_service_is_preferred_and_paid_one_is_opt_in(self):
+        with mock.patch.dict(recognise.os.environ, {"PLANTNET_API_KEY": " k "}):
+            self.assertIsInstance(recognise.choose(PLANTS, on_vercel=True), PlantNet)
+        with mock.patch.dict(recognise.os.environ, clear=True):
+            r = recognise.choose(PLANTS, on_vercel=True)
+            self.assertFalse(r.on_vercel)
+            self.assertFalse(r.available({"x-vercel-oidc-token": "t"}))
+
+
 class StubRecogniser:
     def __init__(self, result):
         self.result = result
@@ -183,6 +245,8 @@ class IdentifyTest(unittest.TestCase):
         self.stub.result = RecogniseError("ai_unavailable")
         for _ in range(2):  # an outage does not use up the allowance
             self.assertEqual(self.code(self.g.identify, self.a, {"photo": JPEG}), "ai_unavailable")
+        self.stub.result = RecogniseError("ai_limit")
+        self.assertEqual(self.code(self.g.identify, self.a, {"photo": JPEG}), "ai_limit")
         self.stub.result = RecogniseError("ai_no_answer")
         self.assertEqual(self.code(self.g.identify, self.a, {"photo": JPEG}), "ai_no_answer")
         self.g.recogniser = None
