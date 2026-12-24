@@ -204,7 +204,7 @@ class IdentifyTest(unittest.TestCase):
         res = self.g.identify(self.a, {"photo": JPEG}, now=T0)
         self.assertEqual(res["candidates"][1]["plant"]["name_en"], PLANTS["neem"]["name_en"])
         self.assertEqual(self.g.extra_species(), [])  # only once someone logs it
-        r = self.g.add_finding(self.a, find("x_cordia_sebestena", identify_id=res["id"]), now=T0)
+        r = self.g.add_finding(self.a, find("x_cordia_sebestena", identify_id=res["id"], photo=JPEG), now=T0)
         self.assertEqual({b["kind"]: b["points"] for b in r["breakdown"]},
                          {"base": 25, "pioneer": 30, "new_species": 50, "precision": 10})
         self.assertIn("discoverer", r["new_badges"])
@@ -226,15 +226,15 @@ class IdentifyTest(unittest.TestCase):
         iid = self.g.identify(self.a, {"photo": JPEG}, now=T0)["id"]
         plant = "x_cordia_sebestena"
         self.assertEqual(self.code(self.g.add_finding, self.a, find(plant), now=T0), "bad_plant")
-        self.assertEqual(self.code(self.g.add_finding, self.b, find(plant, identify_id=iid), now=T0), "bad_plant")
+        self.assertEqual(self.code(self.g.add_finding, self.b, find(plant, identify_id=iid, photo=JPEG), now=T0), "bad_plant")
         self.assertEqual(self.code(self.g.add_finding, self.a, {**find(plant, identify_id=iid), "photo": OTHER_JPEG}, now=T0),
                          "bad_plant")
-        self.assertEqual(self.code(self.g.add_finding, self.a, find("x_made_up", identify_id=iid), now=T0), "bad_plant")
+        self.assertEqual(self.code(self.g.add_finding, self.a, find("x_made_up", identify_id=iid, photo=JPEG), now=T0), "bad_plant")
         self.assertEqual(self.code(self.g.add_finding, self.a, find(["x"], identify_id={}), now=T0), "bad_plant")
 
     def test_player_may_overrule_recognition(self):
         iid = self.g.identify(self.a, {"photo": JPEG}, now=T0)["id"]
-        self.g.add_finding(self.a, find("sidr", identify_id=iid), now=T0)
+        self.g.add_finding(self.a, find("sidr", identify_id=iid, photo=JPEG), now=T0)
         f = self.g.findings()[0]
         self.assertEqual((f["plant_id"], f["ai_confidence"], len(f["attributes"])), ("sidr", None, 1))
 

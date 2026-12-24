@@ -8,8 +8,9 @@ can download at any time.
 
 ![Map, reward screen, confirmation and leaderboard](docs/screens.jpg)
 
-**Live demo:** https://rawdah-quest.vercel.app (open it on a phone and allow location). The demo adds
-sample explorers around wherever you are, and its data is cleared from time to time.
+**Live demo:** https://rawdah-quest.vercel.app (open it on a phone and allow location). Until a
+database is connected (see "Saving data on Vercel") it adds sample explorers around wherever you are
+and its data is cleared from time to time.
 
 ## Run it
 
@@ -96,8 +97,11 @@ recognition is off, over its limit or unreachable, players choose the species th
 Rules that keep the data clean:
 
 - A photo and a GPS reading of ±50 m or better are required (`--max-accuracy` changes the limit).
-- The same species logged within 6 m of an existing pin counts as the same plant: it is rejected,
-  and the player is offered to confirm the existing one instead.
+- The same species logged within 16 m of an existing pin counts as the same plant, whoever logged
+  it: it is rejected, and the player is offered to confirm the existing one instead. A different
+  species may be right beside it. The distance is `SAME_PLANT_M` in `server.py`. A row of the same
+  tree planted closer than that is counted as fewer trees.
+- A photo can be used only once.
 - Scores are worked out on the server, never by the phone.
 - Photos are re-encoded on the phone before upload, which shrinks them and removes embedded metadata.
 
@@ -115,6 +119,21 @@ is in English and Arabic.
 Both downloads are also linked from the "Me" tab. Everything is stored in the data folder:
 `rawdah.db` (SQLite) and `photos/`. Back up that folder to back up the game.
 
+## Saving data on Vercel
+
+Vercel keeps no files, so there the players, finds and photos go to a shared
+[Turso](https://turso.tech) database (`store.py`). Its Starter plan is free, needs no card and holds
+5 GB, roughly 15,000 photos.
+
+1. Open https://vercel.com/marketplace/tursocloud, choose **Install** and the **Starter** plan.
+2. Create a database in the region nearest the function (Virginia, `us-east-1`) and connect it to the
+   project. That adds `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` to the project by itself.
+3. Redeploy.
+
+No sample players are added once a database is connected; `RAWDAH_DEMO=1` brings them back. If the
+database cannot be reached the app reports an error and never saves somewhere temporary instead.
+Download `/api/export.csv` now and then as a backup.
+
 ## Changing the plant list
 
 Edit `static/plants.json`. Each entry has an id, English, Arabic and scientific names, a `type`
@@ -127,6 +146,7 @@ grass) with a foliage colour `c1` and a flower or fruit colour `c2`. `traits` li
 ```
 server.py            game rules, API, storage (standard library only)
 recognise.py         plant recognition from a photo (optional)
+store.py             shared database for hosted play (optional)
 api/index.py         entry point for the Vercel demo
 static/              the app: index.html, app.css, app.js, art.js, plants.json
 static/vendor/       Leaflet 1.9.4 (map library, BSD-2-Clause)

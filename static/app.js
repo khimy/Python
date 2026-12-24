@@ -60,7 +60,7 @@
       err_name_taken: 'That name is taken. Try another.', err_bad_name: 'Use 2 to 20 characters.', err_network: 'No connection. Try again.',
       err_gps_weak: 'GPS is not accurate enough yet. Move into the open and wait a moment.', err_photo_required: 'Please take a photo.',
       err_photo_too_large: 'That photo is too large.', err_too_fast: 'Easy! Wait a few seconds between plants.',
-      err_duplicate_own: 'You already logged this exact plant.', err_duplicate_other: 'Someone already logged this plant. Confirm it instead!',
+      err_duplicate_own: 'You already logged this plant. The same kind within {m} m counts as one.', err_duplicate_other: 'Someone already logged this plant within {m} m. Confirm it instead!', err_duplicate_photo: 'This photo was already used. Take a new one.',
       err_too_far: 'You are too far from this plant.', err_already_verified: 'You already confirmed this one.', err_own_finding: 'You cannot confirm your own finding.',
       err_server_error: 'Something went wrong. Try again.', err_unauthorized: 'Please sign in again.',
     },
@@ -115,7 +115,7 @@
       err_name_taken: 'هذا الاسم مستخدم. جرّب اسمًا آخر.', err_bad_name: 'استخدم من 2 إلى 20 حرفًا.', err_network: 'لا يوجد اتصال. حاول مجددًا.',
       err_gps_weak: 'الموقع ليس دقيقًا بعد. انتقل إلى مكان مكشوف وانتظر قليلًا.', err_photo_required: 'يرجى التقاط صورة.',
       err_photo_too_large: 'الصورة كبيرة جدًا.', err_too_fast: 'على مهلك! انتظر ثوانيَ بين النباتات.',
-      err_duplicate_own: 'لقد سجّلت هذه النبتة من قبل.', err_duplicate_other: 'سبقك أحدهم إلى هذه النبتة. أكّدها بدلًا من ذلك!',
+      err_duplicate_own: 'لقد سجّلت هذه النبتة من قبل. النوع نفسه ضمن {m} مترًا يُحسب نبتة واحدة.', err_duplicate_other: 'سبقك أحدهم إلى هذه النبتة ضمن {m} مترًا. أكّدها بدلًا من ذلك!', err_duplicate_photo: 'هذه الصورة مستخدمة من قبل. التقط صورة جديدة.',
       err_too_far: 'أنت بعيد عن هذه النبتة.', err_already_verified: 'لقد أكّدت هذه النبتة من قبل.', err_own_finding: 'لا يمكنك تأكيد اكتشافك.',
       err_server_error: 'حدث خطأ. حاول مجددًا.', err_unauthorized: 'يرجى الدخول من جديد.',
     },
@@ -175,7 +175,7 @@
     const el = $('#toast'); el.textContent = msg; el.classList.add('on');
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 3200);
   }
-  const toastErr = e => toast(t('err_' + (T.en['err_' + e.code] ? e.code : 'server_error')));
+  const toastErr = e => toast(t('err_' + (T.en['err_' + e.code] ? e.code : 'server_error'), { m: S.cfg.same_plant }));
 
   // ------------------------------------------------------------ sound + haptics
   let actx;

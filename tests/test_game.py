@@ -1,4 +1,5 @@
 import base64
+import itertools
 import json
 import tempfile
 import threading
@@ -10,12 +11,18 @@ import server
 from server import ApiError, Game
 
 JPEG = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0" + b"0" * 64).decode()
+_shots = itertools.count()
 DAY = 86400
 T0 = 1_800_000_000  # fixed clock so streak maths is deterministic
 
 
+def shot():
+    """A new photo each time: the same one may not be used twice."""
+    return "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0%064d" % next(_shots)).decode()
+
+
 def find(plant, lat=24.7136, lng=46.6753, acc=5, **kw):
-    return {"plant_id": plant, "lat": lat, "lng": lng, "accuracy": acc, "photo": JPEG, **kw}
+    return {"plant_id": plant, "lat": lat, "lng": lng, "accuracy": acc, "photo": shot(), **kw}
 
 
 class GameTest(unittest.TestCase):
@@ -42,7 +49,7 @@ class GameTest(unittest.TestCase):
         self.assertEqual(r["me"]["score"], 70)
         self.assertTrue(r["new_species"])
         self.assertIn("first_find", r["new_badges"])
-        self.assertTrue((self.g.photo_dir / r["photo"].split("/")[-1]).is_file())
+        self.assertTrue(self.g.load_photo(r["photo"].split("/")[-1]).startswith(b"\xff\xd8\xff"))
 
     def test_second_plant_of_same_species_only_scores_base(self):
         self.g.add_finding(self.a, find("date_palm"), now=T0)
@@ -56,6 +63,25 @@ class GameTest(unittest.TestCase):
         self.assertEqual(self.code(self.g.add_finding, self.b, find("date_palm", lat=24.71362), now=T0 + 60), "duplicate_other")
         # a different species on the same spot is fine
         self.g.add_finding(self.b, find("bougainvillea"), now=T0 + 60)
+
+    def test_same_type_within_16_m_is_one_plant(self):
+        m = 1 / 111195  # degrees of latitude in a metre
+        first = self.g.add_finding(self.a, find("date_palm"), now=T0)["finding_id"]
+        for metres in (0, 10, 15.9):
+            with self.assertRaises(server.ApiError) as cm:
+                self.g.add_finding(self.b, find("date_palm", lat=24.7136 + metres * m), now=T0 + 60)
+            self.assertEqual((cm.exception.code, cm.exception.extra), ("duplicate_other", {"finding_id": first}))
+        self.g.add_finding(self.b, find("sidr", lat=24.7136), now=T0 + 60)  # another type may be right beside it
+        second = self.g.add_finding(self.b, find("date_palm", lat=24.7136 + 16.2 * m), now=T0 + 120)["finding_id"]
+        with self.assertRaises(server.ApiError) as cm:  # between the two: points at the nearest
+            self.g.add_finding(self.a, find("date_palm", lat=24.7136 + 14 * m), now=T0 + 120)
+        self.assertEqual((cm.exception.code, cm.exception.extra), ("duplicate_other", {"finding_id": second}))
+        self.assertEqual(self.g.species_counts()["counts"], {"date_palm": 2, "sidr": 1})
+
+    def test_a_photo_counts_once(self):
+        photo = find("neem")["photo"]
+        self.g.add_finding(self.a, find("neem", photo=photo), now=T0)
+        self.assertEqual(self.code(self.g.add_finding, self.b, find("neem", lat=24.8, photo=photo), now=T0), "duplicate_photo")
 
     def test_rejects_bad_input(self):
         self.assertEqual(self.code(self.g.add_finding, self.a, find("date_palm", acc=80), now=T0), "gps_weak")
