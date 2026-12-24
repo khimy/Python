@@ -1,0 +1,283 @@
+{
+ "howto": [
+  {
+   "id": "intro",
+   "say": "Welcome to Rawda Quest! The game that turns a walk around your neighbourhood into a plant hunt. Here is how to play, step by step.",
+   "en": "Welcome to Rawdah Quest, the game that turns a walk into a plant hunt.",
+   "ar": "أهلًا بك في رحلة الروضة، اللعبة التي تحوّل نزهتك إلى رحلة بحث عن النباتات.",
+   "sayAr": "مَرْحَبًا بِكُمْ فِي رِحْلَةِ الرَّوْضَة! اللُّعْبَةُ الَّتِي تُحَوِّلُ نُزْهَتَكَ فِي الحَيِّ إِلَى رِحْلَةِ بَحْثٍ عَنِ النَّبَاتَات. إِلَيْكَ طَرِيقَةَ اللَّعِبِ خُطْوَةً بِخُطْوَة."
+  },
+  {
+   "id": "join",
+   "step": 1,
+   "title": "Join in seconds",
+   "titleAr": "انضم خلال ثوانٍ",
+   "points": [
+    "Open rawdah-quest.vercel.app",
+    "Type a name and pick an avatar",
+    "Tap Start exploring",
+    "Allow location when asked"
+   ],
+   "say": "Step one. Open rawda quest dot vercel dot app on your phone. There is nothing to install. Type your explorer name, pick an avatar, and tap Start exploring. When your phone asks, allow location, so the game can place your plants on the map.",
+   "en": "Open the link on your phone. Nothing to install. Allow location when asked.",
+   "ar": "افتح الرابط من هاتفك دون تثبيت أي شيء، واكتب اسمك، ثم اسمح بالوصول إلى الموقع.",
+   "sayAr": "الخُطْوَةُ الأُولَى. اِفْتَحْ رَابِطَ اللُّعْبَةِ مِنْ هَاتِفِك، وَلَا حَاجَةَ إِلَى تَثْبِيتِ أَيِّ شَيْء. اُكْتُبِ اسْمَك، وَاخْتَرْ صُورَتَكَ الرَّمْزِيَّة، ثُمَّ اضْغَطْ: اِبْدَأِ الاِسْتِكْشَاف. وَعِنْدَمَا يَسْأَلُكَ الهَاتِف، اِسْمَحْ بِالوُصُولِ إِلَى المَوْقِع.",
+   "pointsAr": [
+    "افتح rawdah-quest.vercel.app",
+    "اكتب اسمك واختر صورتك الرمزية",
+    "اضغط «ابدأ الاستكشاف»",
+    "اسمح بالوصول إلى الموقع"
+   ]
+  },
+  {
+   "id": "map",
+   "step": 2,
+   "title": "Read the map",
+   "titleAr": "اقرأ الخريطة",
+   "points": [
+    "The round marker is you",
+    "Every pin is a plant someone found",
+    "Cards show the nearest plants",
+    "Tap any pin to see its details"
+   ],
+   "say": "Step two. This is your map. The round marker is you, and it moves as you walk. Every pin is a plant that someone has found. The cards at the bottom show the nearest plants, and how far away they are.",
+   "en": "You are the round marker. Every pin is a plant someone found.",
+   "ar": "العلامة الدائرية هي أنت، وكل دبوس هو نبتة وجدها أحد المستكشفين.",
+   "sayAr": "الخُطْوَةُ الثَّانِيَة. هَذِهِ خَرِيطَتُك. العَلَامَةُ الدَّائِرِيَّةُ هِيَ أَنْت، وَتَتَحَرَّكُ مَعَكَ أَثْنَاءَ المَشْي. وَكُلُّ دَبُّوسٍ هُوَ نَبْتَةٌ وَجَدَهَا أَحَدُ المُسْتَكْشِفِين. وَفِي الأَسْفَلِ تَجِدُ أَقْرَبَ النَّبَاتَاتِ إِلَيْك، وَكَمْ تَبْعُدُ عَنْك.",
+   "pointsAr": [
+    "العلامة الدائرية هي أنت",
+    "كل دبوس نبتة وجدها أحد المستكشفين",
+    "البطاقات تعرض أقرب النباتات",
+    "اضغط أي دبوس لترى تفاصيله"
+   ]
+  },
+  {
+   "id": "photo",
+   "step": 3,
+   "title": "Photograph a plant",
+   "titleAr": "صوّر نبتة",
+   "points": [
+    "Tap the pink camera button",
+    "Tap the photo box and take a picture",
+    "Get close to a leaf or a flower"
+   ],
+   "say": "Step three. When you spot a plant, tap the pink camera button. Then tap the photo box, and take a picture. For the best result, get close to a leaf or a flower.",
+   "en": "Tap the pink camera button and take a picture. Close-ups work best.",
+   "ar": "اضغط زر الكاميرا الوردي والتقط صورة. الصور القريبة تعطي أفضل نتيجة.",
+   "sayAr": "الخُطْوَةُ الثَّالِثَة. عِنْدَمَا تَرَى نَبْتَة، اِضْغَطْ زِرَّ الكَامِيرَا الوَرْدِيّ. ثُمَّ اضْغَطْ مُرَبَّعَ الصُّورَةِ وَالْتَقِطْ صُورَة. وَلِأَفْضَلِ نَتِيجَة، اِقْتَرِبْ مِنْ وَرَقَةٍ أَوْ زَهْرَة.",
+   "pointsAr": [
+    "اضغط زر الكاميرا الوردي",
+    "اضغط مربع الصورة والتقط صورة",
+    "اقترب من ورقة أو زهرة"
+   ]
+  },
+  {
+   "id": "recognise",
+   "step": 4,
+   "title": "Let the app name it",
+   "titleAr": "التطبيق يتعرّف عليها",
+   "points": [
+    "The plant is recognised from your photo",
+    "The bar shows how strong the match is",
+    "Check the features listed below it",
+    "Not right? Choose it yourself"
+   ],
+   "say": "Step four. The app recognises the plant from your photo, and shows how strong the match is. Check the features listed below it. If the answer does not look right, you can choose the plant yourself.",
+   "en": "The app names the plant. Check its features, or choose it yourself.",
+   "ar": "يتعرّف التطبيق على النبتة من صورتك. تأكد من صفاتها، أو اخترها بنفسك.",
+   "sayAr": "الخُطْوَةُ الرَّابِعَة. يَتَعَرَّفُ التَّطْبِيقُ عَلَى النَّبْتَةِ مِنْ صُورَتِك، وَيُبَيِّنُ لَكَ قُوَّةَ التَّطَابُق. تَأَكَّدْ مِنَ الصِّفَاتِ المَكْتُوبَةِ تَحْتَهَا. وَإِذَا لَمْ تَكُنِ النَّتِيجَةُ صَحِيحَة، يُمْكِنُكَ اخْتِيَارُ النَّبْتَةِ بِنَفْسِك.",
+   "pointsAr": [
+    "يتعرّف التطبيق على النبتة من صورتك",
+    "الشريط يبيّن قوة التطابق",
+    "تأكد من الصفات المكتوبة تحتها",
+    "ليست صحيحة؟ اخترها بنفسك"
+   ]
+  },
+  {
+   "id": "log",
+   "step": 5,
+   "title": "Pin the exact spot",
+   "titleAr": "ثبّت الموقع بدقة",
+   "points": [
+    "The ring shows GPS accuracy in metres",
+    "A smaller number is better",
+    "Tap Log this plant"
+   ],
+   "say": "Step five. Check your location. The number in the ring is the G P S accuracy in metres, so smaller is better. Then tap, Log this plant.",
+   "en": "Check the GPS accuracy, then tap Log this plant.",
+   "ar": "تأكد من دقة الموقع، ثم اضغط «سجّل هذه النبتة».",
+   "sayAr": "الخُطْوَةُ الخَامِسَة. تَأَكَّدْ مِنَ المَوْقِع. الرَّقْمُ دَاخِلَ الدَّائِرَةِ هُوَ دِقَّةُ المَوْقِعِ بِالأَمْتَار، وَكُلَّمَا كَانَ أَصْغَرَ كَانَ أَفْضَل. ثُمَّ اضْغَطْ: سَجِّلْ هَذِهِ النَّبْتَة.",
+   "pointsAr": [
+    "الدائرة تبيّن دقة الموقع بالأمتار",
+    "الرقم الأصغر أفضل",
+    "اضغط «سجّل هذه النبتة»"
+   ]
+  },
+  {
+   "id": "reward",
+   "step": 6,
+   "title": "Collect your reward",
+   "titleAr": "اجمع مكافأتك",
+   "points": [
+    "Common 10 points, uncommon 25",
+    "Rare 50, legendary 120",
+    "Bonus for each new species",
+    "Bonus for a precise location"
+   ],
+   "say": "Step six. Enjoy your reward! Common plants give ten points, uncommon twenty five, rare fifty, and legendary one hundred and twenty. You also earn bonuses for every new species, and for a precise location.",
+   "en": "Rarer plants give more points. New species and precise locations earn bonuses.",
+   "ar": "كلما كانت النبتة أندر زادت نقاطها، مع مكافآت للأنواع الجديدة والمواقع الدقيقة.",
+   "sayAr": "الخُطْوَةُ السَّادِسَة. اِسْتَمْتِعْ بِمُكَافَأَتِك! النَّبْتَةُ الشَّائِعَةُ بِعَشْرِ نِقَاط، وَغَيْرُ الشَّائِعَةِ بِخَمْسٍ وَعِشْرِين، وَالنَّادِرَةُ بِخَمْسِين، وَالأُسْطُورِيَّةُ بِمِئَةٍ وَعِشْرِين. وَلَكَ نِقَاطٌ إِضَافِيَّةٌ عَلَى كُلِّ نَوْعٍ جَدِيد، وَعَلَى المَوْقِعِ الدَّقِيق.",
+   "pointsAr": [
+    "شائع 10 نقاط، غير شائع 25",
+    "نادر 50، أسطوري 120",
+    "نقاط إضافية لكل نوع جديد",
+    "نقاط إضافية للموقع الدقيق"
+   ]
+  },
+  {
+   "id": "rule",
+   "title": "The 16 metre rule",
+   "titleAr": "قاعدة الـ 16 مترًا",
+   "points": [
+    "Same plant within 16 m counts once",
+    "A different plant in the same spot is fine",
+    "Every find needs a new photo"
+   ],
+   "say": "One rule keeps the count fair. The same kind of plant, within sixteen metres, counts only once. A different kind of plant in the same spot is fine. And every find needs a new photo.",
+   "en": "The same kind of plant within 16 metres counts once. A different kind is fine.",
+   "ar": "النوع نفسه ضمن 16 مترًا يُحسب مرة واحدة، أما النوع المختلف في المكان نفسه فمقبول.",
+   "sayAr": "قَاعِدَةٌ وَاحِدَةٌ تَجْعَلُ العَدَّ عَادِلًا. النَّوْعُ نَفْسُهُ ضِمْنَ سِتَّةَ عَشَرَ مِتْرًا يُحْسَبُ مَرَّةً وَاحِدَة. أَمَّا النَّوْعُ المُخْتَلِفُ فِي المَكَانِ نَفْسِهِ فَلَا بَأْسَ بِه. وَكُلُّ اكْتِشَافٍ يَحْتَاجُ إِلَى صُورَةٍ جَدِيدَة.",
+   "pointsAr": [
+    "النوع نفسه ضمن 16 مترًا يُحسب مرة",
+    "نوع مختلف في المكان نفسه؟ لا بأس",
+    "كل اكتشاف يحتاج إلى صورة جديدة"
+   ]
+  },
+  {
+   "id": "confirm",
+   "step": 7,
+   "title": "Confirm other finds",
+   "titleAr": "أكّد اكتشافات غيرك",
+   "points": [
+    "Walk to within 50 m of a plant",
+    "Tap it on the map",
+    "Take your own photo of it",
+    "Earn 15 points"
+   ],
+   "say": "Step seven. Help other explorers. Walk to a plant that somebody else found, and tap it. When you are within fifty metres, you can take your own photo to confirm it, and earn fifteen points.",
+   "en": "Walk within 50 metres of someone's plant, photograph it and earn 15 points.",
+   "ar": "اقترب من نبتة وجدها غيرك إلى أقل من 50 مترًا، وصوّرها لتؤكدها وتكسب 15 نقطة.",
+   "sayAr": "الخُطْوَةُ السَّابِعَة. سَاعِدِ المُسْتَكْشِفِينَ الآخَرِين. اِمْشِ إِلَى نَبْتَةٍ وَجَدَهَا غَيْرُكَ وَاضْغَطْ عَلَيْهَا. وَعِنْدَمَا تَكُونُ عَلَى بُعْدِ خَمْسِينَ مِتْرًا أَوْ أَقَلّ، صَوِّرْهَا بِنَفْسِكَ لِتُؤَكِّدَهَا، وَتَكْسِبَ خَمْسَ عَشْرَةَ نُقْطَة.",
+   "pointsAr": [
+    "اقترب إلى 50 مترًا أو أقل",
+    "اضغط عليها في الخريطة",
+    "التقط صورتك الخاصة لها",
+    "اكسب 15 نقطة"
+   ]
+  },
+  {
+   "id": "book",
+   "step": 8,
+   "title": "Fill your plant book",
+   "titleAr": "أكمل كتاب النباتات",
+   "points": [
+    "39 species from Saudi gardens",
+    "Filter by trees, shrubs, flowers and more",
+    "Tap a plant to learn how to spot it"
+   ],
+   "say": "Step eight. Fill your plant book. It holds thirty nine species found in Saudi gardens. Plants you have found light up in colour. Tap any plant to learn about it, and how to spot it.",
+   "en": "Collect 39 species. Tap any plant to learn how to spot it.",
+   "ar": "اجمع 39 نوعًا، واضغط على أي نبتة لتتعرّف على صفاتها.",
+   "sayAr": "الخُطْوَةُ الثَّامِنَة. أَكْمِلْ كِتَابَ النَّبَاتَات. فِيهِ تِسْعَةٌ وَثَلَاثُونَ نَوْعًا مِنْ حَدَائِقِ السُّعُودِيَّة. وَالنَّبَاتَاتُ الَّتِي وَجَدْتَهَا تَظْهَرُ بِالأَلْوَان. اِضْغَطْ عَلَى أَيِّ نَبْتَةٍ لِتَعْرِفَ عَنْهَا أَكْثَر، وَكَيْفَ تُمَيِّزُهَا.",
+   "pointsAr": [
+    "39 نوعًا من حدائق السعودية",
+    "صنّفها: أشجار وشجيرات وأزهار وغيرها",
+    "اضغط أي نبتة لتعرف كيف تميّزها"
+   ]
+  },
+  {
+   "id": "ranks",
+   "step": 9,
+   "title": "Climb the ranks",
+   "titleAr": "تصدّر الترتيب",
+   "points": [
+    "See the top explorers this week",
+    "Switch to all time",
+    "Earn badges and ten levels"
+   ],
+   "say": "Step nine. Climb the ranks. See the top explorers of the last seven days, or of all time. On your own page you will find your badges, and your level, from Seed all the way to Legend of the Rawda.",
+   "en": "See the top explorers, earn badges and climb ten levels.",
+   "ar": "شاهد أفضل المستكشفين، واحصل على الأوسمة، وارتقِ عبر عشرة مستويات.",
+   "sayAr": "الخُطْوَةُ التَّاسِعَة. تَصَدَّرِ التَّرْتِيب. شَاهِدْ أَفْضَلَ المُسْتَكْشِفِينَ خِلَالَ آخِرِ سَبْعَةِ أَيَّام، أَوْ فِي كُلِّ الأَوْقَات. وَفِي صَفْحَتِكَ تَجِدُ أَوْسِمَتَكَ وَمُسْتَوَاك، مِنْ بِذْرَةٍ إِلَى أُسْطُورَةِ الرَّوْضَة.",
+   "pointsAr": [
+    "شاهد أفضل مستكشفي الأسبوع",
+    "أو الترتيب في كل الأوقات",
+    "اجمع الأوسمة وارتقِ عبر 10 مستويات"
+   ]
+  },
+  {
+   "id": "lang",
+   "title": "Arabic or English",
+   "titleAr": "بالعربية أو الإنجليزية",
+   "points": [
+    "Open Me, then Settings",
+    "Tap Language to switch",
+    "Download all finds as a spreadsheet or map"
+   ],
+   "say": "You can play in Arabic or in English. Open your page, go to settings, and tap language. From here you can also download every find, as a spreadsheet, or as map data.",
+   "en": "Switch language in Settings. You can also download all the finds.",
+   "ar": "غيّر اللغة من الإعدادات، ويمكنك أيضًا تنزيل جميع الاكتشافات.",
+   "sayAr": "يُمْكِنُكَ اللَّعِبُ بِالعَرَبِيَّةِ أَوْ بِالإِنْجْلِيزِيَّة. اِفْتَحْ صَفْحَتَك، ثُمَّ اذْهَبْ إِلَى الإِعْدَادَاتِ وَاضْغَطِ اللُّغَة. وَمِنْ هُنَا يُمْكِنُكَ أَيْضًا تَنْزِيلُ جَمِيعِ الاِكْتِشَافَات، فِي جَدْوَلٍ أَوْ كَبَيَانَاتِ خَرِيطَة.",
+   "pointsAr": [
+    "افتح «أنا» ثم الإعدادات",
+    "اضغط «اللغة» للتبديل",
+    "نزّل جميع الاكتشافات كجدول أو خريطة"
+   ]
+  },
+  {
+   "id": "outro",
+   "say": "Stay on public paths, never pick or damage a plant, and only photograph gardens where you are welcome. Now it is your turn. Open rawda quest dot vercel dot app, and find your first plant!",
+   "en": "Stay on public paths and never damage a plant. Now go and find your first one!",
+   "ar": "التزم بالممرات العامة ولا تتلف النباتات. والآن حان دورك لتجد أول نبتة!",
+   "sayAr": "اِلْتَزِمْ بِالمَمَرَّاتِ العَامَّة، وَلَا تَقْطِفِ النَّبَاتَاتِ أَوْ تُتْلِفْهَا، وَلَا تُصَوِّرْ إِلَّا فِي الحَدَائِقِ المَسْمُوحِ بِدُخُولِهَا. وَالآنَ حَانَ دَوْرُك. اِمْسَحِ الرَّمْز، وَابْحَثْ عَنْ أَوَّلِ نَبْتَة!"
+  }
+ ],
+ "ad": [
+  {
+   "id": "a1",
+   "say": "There is a treasure hunt, hiding in your neighbourhood.",
+   "sayAr": "هُنَاكَ كَنْزٌ مُخَبَّأٌ فِي حَدَائِقِ حَيِّك."
+  },
+  {
+   "id": "a2",
+   "say": "In every palm. Every flower. Every tree.",
+   "sayAr": "فِي كُلِّ نَخْلَة، وَكُلِّ زَهْرَة، وَكُلِّ شَجَرَة."
+  },
+  {
+   "id": "a3",
+   "say": "Introducing, Rawda Quest!",
+   "sayAr": "نُقَدِّمُ لَكُمْ: رِحْلَةَ الرَّوْضَة!"
+  },
+  {
+   "id": "a4",
+   "say": "Snap a plant. The app tells you what it is.",
+   "sayAr": "صَوِّرِ النَّبْتَة، وَسَيُخْبِرُكَ التَّطْبِيقُ بِاسْمِهَا."
+  },
+  {
+   "id": "a5",
+   "say": "Earn points. Unlock badges.",
+   "sayAr": "اِجْمَعِ النِّقَاطَ وَالأَوْسِمَة."
+  },
+  {
+   "id": "a6",
+   "say": "And climb to the top!",
+   "sayAr": "وَتَصَدَّرِ التَّرْتِيب!"
+  },
+  {
+   "id": "a7",
+   "say": "Now open. Free to play. Nothing to install. Your garden is waiting.",
+   "sayAr": "اِفْتَتَحْنَا الآن! اِلْعَبْ مَجَّانًا، وَدُونَ تَثْبِيت. حَدِيقَتُكَ فِي انْتِظَارِك."
+  }
+ ]
+}

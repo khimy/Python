@@ -1,0 +1,94 @@
+{
+ "tecoma_c": {
+  "id": "vGZ0Swfg83arIMb3",
+  "photo": "plant",
+  "attributes": [
+   {
+    "part": "flower",
+    "en": "Clear in your photo",
+    "ar": "واضحة في صورتك"
+   }
+  ],
+  "candidates": [
+   {
+    "plant": {
+     "id": "tecoma",
+     "name_en": "Yellow Bells",
+     "name_ar": "التيكوما",
+     "sci": "Tecoma stans",
+     "type": "shrub",
+     "form": "shrub",
+     "rarity": "common",
+     "c1": "#55a04c",
+     "c2": "#f7d21e",
+     "fact_en": "Bunches of bright yellow trumpets, followed by long thin bean-like pods.",
+     "fact_ar": "عناقيد من أزهار بوقية صفراء زاهية تتبعها قرون طويلة رفيعة.",
+     "traits": [
+      {
+       "part": "flower",
+       "en": "Bright yellow trumpet flowers in clusters",
+       "ar": "عناقيد أزهار بوقية صفراء زاهية"
+      },
+      {
+       "part": "leaf",
+       "en": "Feather leaves with saw-toothed leaflets",
+       "ar": "أوراق ريشية بوريقات مسننة"
+      },
+      {
+       "part": "fruit",
+       "en": "Long, slim, hanging pods",
+       "ar": "قرون طويلة نحيلة متدلية"
+      }
+     ]
+    },
+    "confidence": 91
+   }
+  ]
+ },
+ "date_palm_2": {
+  "id": "Dh-79RHPtHUrJj_7",
+  "photo": "plant",
+  "attributes": [
+   {
+    "part": "leaf",
+    "en": "Clear in your photo",
+    "ar": "واضحة في صورتك"
+   }
+  ],
+  "candidates": [
+   {
+    "plant": {
+     "id": "date_palm",
+     "name_en": "Date Palm",
+     "name_ar": "نخلة التمر",
+     "sci": "Phoenix dactylifera",
+     "type": "tree",
+     "form": "palm",
+     "rarity": "common",
+     "c1": "#3f8f4f",
+     "c2": "#c8862b",
+     "fact_en": "The national tree of Saudi Arabia. Look for clusters of dates hanging below the crown in summer.",
+     "fact_ar": "الشجرة الوطنية للمملكة. ابحث عن عذوق التمر المتدلية تحت التاج في الصيف.",
+     "traits": [
+      {
+       "part": "leaf",
+       "en": "Long grey-green feather leaves with sharp spines at the base",
+       "ar": "سعف ريشي طويل رمادي مخضر بأشواك حادة عند القاعدة"
+      },
+      {
+       "part": "stem",
+       "en": "Single trunk covered in old leaf bases",
+       "ar": "جذع واحد تغطيه قواعد السعف القديمة"
+      },
+      {
+       "part": "fruit",
+       "en": "Hanging bunches of oval dates",
+       "ar": "عذوق متدلية من التمر البيضاوي"
+      }
+     ]
+    },
+    "confidence": 54
+   }
+  ]
+ }
+}

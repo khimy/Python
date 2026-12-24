@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Rawdah Quest admin</title>
+<style>
+  :root { --ink:#0f3d2e; --soft:#5d6f66; --paper:#fbf6e9; --card:#fff; --line:#e6dcc3; --go:#1f7a55; --bad:#b3261e; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.45 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif; }
+  header { position:sticky; top:0; z-index:2; background:var(--ink); color:#fff; padding:12px 16px; display:flex; gap:12px; align-items:center; }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  header button { background:none; color:#fff; border:1px solid #ffffff66; }
+  main { max-width:760px; margin:0 auto; padding:16px; }
+  button, input { font:inherit; border-radius:10px; padding:10px 14px; min-height:44px; }
+  button { border:0; cursor:pointer; background:var(--go); color:#fff; font-weight:600; }
+  button:disabled { opacity:.5; cursor:default; }
+  :focus-visible { outline:3px solid #e0a526; outline-offset:2px; }
+  input { border:1px solid var(--line); width:100%; background:#fff; color:inherit; }
+  form { max-width:360px; margin:12vh auto 0; display:grid; gap:12px; }
+  form h2 { margin:0; }
+  .soft { color:var(--soft); font-size:14px; margin:0; }
+  .msg { min-height:1.5em; margin:8px 0; font-weight:600; }
+  .msg.bad { color:var(--bad); }
+  ul { list-style:none; margin:0; padding:0; display:grid; gap:12px; }
+  li { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; display:grid; grid-template-columns:112px 1fr; gap:12px; }
+  li a.ph, li .ph { display:block; width:112px; height:112px; border-radius:10px; overflow:hidden; background:var(--line); }
+  li img { width:100%; height:100%; object-fit:cover; display:block; }
+  li h3 { margin:0; font-size:17px; }
+  li .info { min-width:0; overflow-wrap:anywhere; }
+  .acts { grid-column:1/-1; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .acts span { flex:1 1 100%; font-weight:600; }
+  .rm { background:#fff; color:var(--bad); border:1px solid var(--bad); }
+  .sure { background:var(--bad); }
+  .no { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  .more { width:100%; margin-top:12px; }
+</style>
+</head>
+<body>
+<header><h1 data-t="title"></h1><button id="lang" type="button"></button><button id="out" type="button" data-t="out" hidden></button></header>
+<main>
+  <form id="login">
+    <h2 data-t="login"></h2>
+    <input id="user" name="username" value="admin" autocomplete="username" hidden>
+    <label for="key" data-t="key"></label>
+    <input id="key" type="password" autocomplete="current-password" required>
+    <button data-t="enter"></button>
+    <p class="msg bad" id="login-msg" role="alert"></p>
+  </form>
+  <section id="panel" hidden>
+    <input id="q" type="search">
+    <p class="msg" id="msg" role="status"></p>
+    <ul id="list"></ul>
+    <button class="more no" id="more" type="button" data-t="more" hidden></button>
+  </section>
+</main>
+<script>
+(() => {
+  const T = {
+    en: { title: 'Rawdah Quest admin', out: 'Sign out', login: 'Sign in', key: 'Admin password', enter: 'Open',
+      search: 'Search by plant or player', count: 'Finds: {n}', remove: 'Remove', by: 'Found by {p}, {d}',
+      conf: 'Confirmed by {n}', ai: 'Photo match {n}%', hand: 'Chosen by the player', map: 'Open location',
+      sure: 'Remove this find, its photo and its points for good?', yes: 'Yes, remove', no: 'Cancel', done: 'Removed: {p}',
+      more: 'Show more', nophoto: 'No photo', admin_wrong: 'Wrong password.', admin_wait: 'Too many wrong tries. Wait 10 minutes.',
+      admin_off: 'No admin password has been set for the app yet. It needs at least 12 characters.',
+      not_found: 'This find was already removed.', fail: 'Something went wrong. Try again.' },
+    ar: { title: 'إدارة رحلة الروضة', out: 'خروج', login: 'تسجيل الدخول', key: 'كلمة مرور المشرف', enter: 'فتح',
+      search: 'ابحث باسم النبتة أو اللاعب', count: 'عدد الاكتشافات: {n}', remove: 'حذف', by: 'اكتشفها {p}، {d}',
+      conf: 'عدد التأكيدات: {n}', ai: 'تطابق الصورة {n}%', hand: 'اختارها اللاعب', map: 'فتح الموقع',
+      sure: 'هل تريد حذف هذا الاكتشاف وصورته ونقاطه نهائيًا؟', yes: 'نعم، احذف', no: 'إلغاء', done: 'تم حذف: {p}',
+      more: 'عرض المزيد', nophoto: 'لا توجد صورة', admin_wrong: 'كلمة المرور غير صحيحة.', admin_wait: 'محاولات خاطئة كثيرة. انتظر 10 دقائق.',
+      admin_off: 'لم تُحدَّد كلمة مرور للمشرف بعد. يجب ألا تقل عن 12 حرفًا.',
+      not_found: 'سبق حذف هذا الاكتشاف.', fail: 'حدث خطأ. حاول مجددًا.' },
+  };
+  const $ = s => document.querySelector(s);
+  let lang = localStorage.getItem('rq_lang') === 'ar' ? 'ar' : 'en', key = sessionStorage.getItem('rq_admin') || '';
+  let plants = {}, finds = [], shown = 50;
+  const t = (k, v = {}) => T[lang][k].replace(/\{(\w)\}/g, (_, n) => v[n]);
+  // text always goes in through textContent: player names are written by strangers
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const pname = f => { const p = plants[f.plant_id]; return p ? (lang === 'ar' ? p.name_ar : p.name_en) : f.plant_id; };
+
+  async function api(path, body) {
+    const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'fail');
+    return d;
+  }
+  const why = e => (T.en[e.message] ? t(e.message) : t('fail'));
+  function say(text, bad) { $('#msg').textContent = text; $('#msg').classList.toggle('bad', !!bad); }
+
+  function draw() {
+    document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
+    $('#lang').textContent = lang === 'ar' ? 'English' : 'العربية';
+    $('#q').placeholder = t('search'); $('#q').setAttribute('aria-label', t('search'));
+    list();
+  }
+  function matches() {
+    const q = $('#q').value.trim().toLowerCase();
+    return finds.filter(f => { const p = plants[f.plant_id] || {}; return !q || [f.player, p.name_en, p.name_ar, p.sci].some(x => (x || '').toLowerCase().includes(q)); });
+  }
+  function list() {
+    const m = matches();
+    if (!$('#panel').hidden) say(t('count', { n: m.length }));
+    $('#more').hidden = m.length <= shown;
+    $('#list').replaceChildren(...m.slice(0, shown).map(card));
+  }
+  function card(f) {
+    const li = el('li'), info = el('div', 'info'), acts = el('div', 'acts');
+    let ph;
+    if (f.photo) {
+      ph = el('a', 'ph'); ph.href = f.photo; ph.target = '_blank';
+      const img = el('img'); img.src = f.photo; img.loading = 'lazy'; img.alt = pname(f); ph.append(img);
+    } else ph = el('div', 'ph soft', t('nophoto'));
+    const when = new Date(f.created_at * 1000).toLocaleString(lang === 'ar' ? 'ar-SA-u-ca-gregory' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+    const map = el('a', '', t('map')); map.href = `https://www.openstreetmap.org/?mlat=${f.lat}&mlon=${f.lng}#map=19/${f.lat}/${f.lng}`; map.target = '_blank'; map.rel = 'noopener noreferrer';
+    info.append(el('h3', '', pname(f)), el('p', 'soft', (plants[f.plant_id] || {}).sci || ''), el('p', 'soft', t('by', { p: f.player, d: when })),
+      el('p', 'soft', (f.ai_confidence != null ? t('ai', { n: f.ai_confidence }) : t('hand')) + ' · ' + t('conf', { n: f.verifications })), map);
+    const ask = () => {
+      const yes = el('button', 'sure', t('yes')), no = el('button', 'no', t('no'));
+      no.onclick = () => { idle(); acts.firstChild.focus(); };
+      yes.onclick = async () => {
+        yes.disabled = no.disabled = true;
+        try { await api('/api/admin/remove', { key, id: f.id }); }
+        catch (e) {
+          if (e.message !== 'not_found') { idle(); if (e.message === 'admin_wrong') return signOut(e); return say(why(e), true); }
+        }
+        finds = finds.filter(x => x !== f); list(); say(t('done', { p: pname(f) }));
+      };
+      acts.replaceChildren(el('span', '', t('sure')), yes, no); no.focus();
+    };
+    const idle = () => { const b = el('button', 'rm', t('remove')); b.onclick = ask; acts.replaceChildren(b); };
+    idle(); li.append(ph, info, acts);
+    return li;
+  }
+
+  function signOut(e) {
+    key = ''; sessionStorage.removeItem('rq_admin'); finds = [];
+    $('#panel').hidden = $('#out').hidden = true; $('#login').hidden = false; $('#list').replaceChildren();
+    $('#login-msg').textContent = e instanceof Error ? why(e) : ''; $('#key').value = '';
+  }
+  async function open() {
+    try {
+      await api('/api/admin/check', { key });
+      const [p, x, f] = await Promise.all([api('/plants.json'), api('/api/species'), api('/api/findings')]);
+      plants = Object.fromEntries([...p, ...x].map(q => [q.id, q])); finds = f;
+      sessionStorage.setItem('rq_admin', key);
+      $('#login').hidden = true; $('#panel').hidden = $('#out').hidden = false; $('#login-msg').textContent = ''; list();
+    } catch (e) { signOut(e); }
+  }
+  $('#login').onsubmit = e => { e.preventDefault(); key = $('#key').value; open(); };
+  $('#out').onclick = signOut;
+  $('#more').onclick = () => { shown += 50; list(); };
+  $('#q').oninput = () => { shown = 50; list(); };
+  $('#lang').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; draw(); };
+  draw(); if (key) open();
+})();
+</script>
+</body>
+</html>

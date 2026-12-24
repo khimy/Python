@@ -55,3 +55,6 @@ docs/_build/
 
 # PyBuilder
 target/
+
+# Rawdah Quest runtime data (database and uploaded photos)
+data/
