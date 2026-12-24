@@ -1,7 +1,7 @@
 # Rawdah Quest · رحلة الروضة
 
 A location-based collecting game for the plants, flowers and trees of Saudi neighbourhood gardens.
-Players walk around, photograph a plant, pick its species, and the app pins it on a shared map with
+Players walk around and photograph a plant, the app recognises it from the picture, and pins it on a shared map with
 its exact GPS position. Every finding earns points, unlocks species, badges and levels, and feeds a
 leaderboard. The result is a photo inventory of local plants with counts and coordinates that you
 can download at any time.
@@ -13,7 +13,8 @@ sample explorers around wherever you are, and its data is cleared from time to t
 
 ## Run it
 
-Python 3.9 or newer, no packages to install.
+Python 3.9 or newer, no packages to install. (Photo recognition is optional and needs one package
+and Python 3.10, see below.)
 
 ```bash
 python server.py                 # http://localhost:8000
@@ -44,9 +45,38 @@ whenever Vercel recycles the function. That suits a demo. For real play, run `se
 machine with a disk, or move storage to a hosted database first. `python server.py --demo` gives
 the same demo behaviour locally.
 
+## Automatic plant recognition
+
+After a photo is taken, the app shows what it could see (shape, leaves, flowers, fruit, stem) and up
+to three likely species with how sure it is. A good match is selected for the player, who can change
+it or choose from the book. It recognises the 39 listed Saudi plants and any other plant. Plants
+outside the book can be logged too: they are worth 25 points, join the book for everyone and earn
+the Discoverer badge.
+
+The photo is sent to Claude, an AI vision model, by `recognise.py`. Scientific names outside the book
+are checked against the [GBIF](https://www.gbif.org) catalogue: names that do not exist are dropped
+and old names become the current ones. Only the name is sent to GBIF.
+
+To turn it on when running `server.py`:
+
+```bash
+pip install -r requirements.txt
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+python server.py
+```
+
+On Vercel no key is needed: the project signs in to Vercel AI Gateway by itself, once the account
+has a payment card or credit there. An `ANTHROPIC_API_KEY` or `AI_GATEWAY_API_KEY` environment
+variable in the project settings is used instead if you add one.
+
+Each photo is a paid request. To cap the cost, a player gets 40 recognitions a day and all players
+together 500 (`--identify-per-day`; 150 on Vercel, `RAWDAH_IDENTIFY_PER_DAY`). On Vercel the count
+restarts when the function is recycled, so set a budget in AI Gateway for a firm limit. When
+recognition is off, over its limit or unreachable, players choose the species themselves.
+
 ## How the game works
 
-1. Tap the pink camera button, take a photo, choose the species.
+1. Tap the pink camera button, take a photo, accept the recognised species or choose it.
 2. The phone's best GPS reading is saved with the photo (latitude, longitude, accuracy, altitude).
 3. A reward screen plays and the plant appears on everyone's map.
 4. Plants found by other players show up as nearby targets. Walk to within 50 m and take your own
@@ -69,14 +99,14 @@ Rules that keep the data clean:
 - Scores are worked out on the server, never by the phone.
 - Photos are re-encoded on the phone before upload, which shrinks them and removes embedded metadata.
 
-There are 39 species, 10 levels, 13 badges, an all-time board and a last-7-days board. The interface
+There are 39 species, 10 levels, 14 badges, an all-time board and a last-7-days board. The interface
 is in English and Arabic.
 
 ## Getting the data out
 
 | Address | Contents |
 | --- | --- |
-| `/api/export.csv` | One row per plant: names (English, Arabic, scientific), type, latitude, longitude, accuracy, finder, time, confirmations, photo link. Opens in Excel. |
+| `/api/export.csv` | One row per plant: names (English, Arabic, scientific), type, latitude, longitude, accuracy, finder, time, confirmations, how it was identified, recognition confidence, visible attributes, photo link. Opens in Excel. |
 | `/api/export.geojson` | The same as map points for QGIS, Google Earth or geojson.io. |
 | `/api/stats` | Count of logged plants per species. |
 
@@ -94,10 +124,11 @@ grass) with a foliage colour `c1` and a flower or fruit colour `c2`. Restart the
 
 ```
 server.py            game rules, API, storage (standard library only)
+recognise.py         plant recognition from a photo (optional)
 api/index.py         entry point for the Vercel demo
 static/              the app: index.html, app.css, app.js, art.js, plants.json
 static/vendor/       Leaflet 1.9.4 (map library, BSD-2-Clause)
-tests/test_game.py   python -m unittest discover -s tests -t .
+tests/               python -m unittest discover -s tests -t .
 ```
 
 Map tiles come from OpenStreetMap's public tile servers, which are meant for light use. For a large
@@ -105,7 +136,9 @@ event, switch the tile URL in `static/app.js` to a provider you have an account 
 
 ## Limits worth knowing
 
-- Players identify the species themselves; confirmations by other players are the check on that.
+- Recognition can be wrong, above all for look-alike species and distant photos, and its confidence is
+  an estimate. Confirmations by other players are the check on it.
+- With recognition on, photos go to an AI service. Tell your players.
 - A player is a name plus a key kept in that phone's browser. Clearing browser data loses the
   account. There are no passwords or emails.
 - Player names, photos and plant positions are visible to every player, so remind people to stick
