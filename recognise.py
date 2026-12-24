@@ -129,6 +129,12 @@ def bare_name(name):
     return words[0].lower()
 
 
+def listed(by_name, name):
+    """Id of the listed plant with this name. A listed genus, such as Bougainvillea, covers its species."""
+    name = bare_name(name)
+    return by_name.get(name) or by_name.get(name.split(" ")[0])
+
+
 def check_name(name):
     """Look a scientific name up in GBIF.
 
@@ -231,7 +237,7 @@ class Recogniser:
         out, seen = [], set()
         for g, name in zip(guesses, names):
             pid = g["list_id"] if g["list_id"] in self.plants else (
-                self.by_name.get(bare_name(g["scientific_name"])) or self.by_name.get(bare_name(name)))
+                self.by_name.get(bare_name(g["scientific_name"])) or listed(self.by_name, name))
             if pid:
                 plant = {"id": pid}
             elif name:
@@ -272,8 +278,8 @@ ORGANS = {
 ARABIC = re.compile(r"[\u0600-\u06ff]")
 
 
-def english_name(gbif_id):
-    """The most used English name in GBIF, or "" if there is none or it cannot be reached."""
+def english_name(gbif_id, genus):
+    """The most used English name in GBIF, preferring one with the genus in it (Jacaranda), or "" if there is none or it cannot be reached."""
     try:
         with urllib.request.urlopen(GBIF_NAMES_URL % int(gbif_id), timeout=5) as r:
             rows = json.load(r)["results"]
@@ -285,7 +291,7 @@ def english_name(gbif_id):
     counts = {}
     for n in names:
         counts[n.lower()] = counts.get(n.lower(), 0) + 1
-    best = max(names, key=lambda n: counts[n.lower()])
+    best = max(names, key=lambda n: (genus.lower() in n.lower(), counts[n.lower()]))
     return best[:1].upper() + best[1:]
 
 
@@ -334,28 +340,29 @@ class PlantNet:
         guesses = [g for g in raw["results"][:3] if float(g["score"]) >= self.MIN_SCORE]
         with ThreadPoolExecutor(3) as pool:
             plants = list(pool.map(self._plant, guesses))
-        out, seen = [], set()
+        found = {}  # two suggestions can be the same listed plant: their scores add up
         for g, plant in zip(guesses, plants):
-            if plant and plant["id"] not in seen:
-                seen.add(plant["id"])
-                out.append({"plant": plant, "confidence": max(1, min(100, round(float(g["score"]) * 100)))})
+            if plant:
+                found.setdefault(plant["id"], [plant, 0.0])[1] += float(g["score"])
+        out = [{"plant": plant, "confidence": max(1, min(100, round(score * 100)))}
+               for plant, score in sorted(found.values(), key=lambda f: -f[1])]
         organs = [ORGANS[o["organ"]] for o in raw.get("predictedOrgans") or [] if o.get("organ") in ORGANS]
         return {"photo": "plant" if out else "unclear", "attributes": organs if out else [], "candidates": out}
 
     def _plant(self, guess):
         species = guess["species"]
         sci = species["scientificNameWithoutAuthor"]
-        pid = self.by_name.get(bare_name(sci))
+        pid = listed(self.by_name, sci)
         if pid:
             return {"id": pid}
         name = check_name(sci)
         if not name:
             return None
-        pid = self.by_name.get(bare_name(name))
+        pid = listed(self.by_name, name)
         if pid:
             return {"id": pid}
         common = [_clean(n, 50) for n in species.get("commonNames") or []]
-        name_en = english_name((guess.get("gbif") or {}).get("id")) or name
+        name_en = english_name((guess.get("gbif") or {}).get("id"), name.split(" ")[0]) or name
         family = _clean((species.get("family") or {}).get("scientificNameWithoutAuthor"), 40)
         kind, form = FAMILIES.get(family, ("other", "shrub"))
         return {

@@ -112,7 +112,7 @@ def match(name, score, family="Bignoniaceae", common=()):
 class PlantNetTest(unittest.TestCase):
     def setUp(self):
         self.p = PlantNet(PLANTS, "secret-key")
-        for name, fn in (("check_name", lambda n: n), ("english_name", lambda i: "Blue jacaranda")):
+        for name, fn in (("check_name", lambda n: n), ("english_name", lambda i, genus: "Blue jacaranda")):
             m = mock.patch.object(recognise, name, side_effect=fn)
             m.start()
             self.addCleanup(m.stop)
@@ -139,6 +139,11 @@ class PlantNetTest(unittest.TestCase):
         request = sent.call_args.args[0]
         self.assertIn(b"\xff\xd8\xffphoto\r\n--", request.data)
         self.assertIn("lang=ar", request.full_url)
+
+    def test_species_of_a_listed_genus_add_up(self):
+        with self.reply({"results": [match("Bougainvillea buttiana", .48), match("Bougainvillea glabra", .29)]}):
+            out = self.p.identify(b"x")
+        self.assertEqual([(c["plant"]["id"], c["confidence"]) for c in out["candidates"]], [("bougainvillea", 77)])
 
     def test_names_fall_back_when_there_is_no_arabic_one(self):
         with self.reply({"results": [match("Caryota mitis", .9, "Arecaceae", ["Fishtail palm"])]}):

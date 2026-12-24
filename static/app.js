@@ -411,7 +411,7 @@
     updateCaptureState();
   }
   // ------------------------------------------------------------ recognition from the photo
-  const grade = n => (n >= 80 ? 'strong' : n >= 55 ? 'likely' : 'possible');
+  const grade = n => (n >= 70 ? 'strong' : n >= 30 ? 'likely' : 'possible');
   function markGuess() {
     const id = S.cap?.plantId, box = $('#traits'), p = S.byId[id];
     $$('#ident .guess').forEach(b => b.classList.toggle('on', b.dataset.id === id));
@@ -428,7 +428,7 @@
       return;
     }
     const best = c.ident.candidates[0].confidence;
-    el.innerHTML = `<p class="id-head">✨ ${esc(t(best >= 55 ? 'id_title' : 'id_unsure'))}</p>
+    el.innerHTML = `<p class="id-head">✨ ${esc(t(best >= 30 ? 'id_title' : 'id_unsure'))}</p>
       ${c.ident.candidates.map((g, i) => { const p = g.plant, k = grade(g.confidence); return `<button type="button" class="guess ${k} r-${p.rarity}" style="--i:${i}" data-id="${esc(p.id)}">
         ${plantArt(p)}<span class="who"><b>${esc(pname(p))}</b><small class="sci">${esc(p.sci)}</small>${p.extra ? `<em>${esc(t('id_new'))}</em>` : ''}</span>
         <span class="conf"><small>${esc(t('id_' + k))}</small><i><u style="width:${g.confidence}%"></u></i></span></button>`; }).join('')}
@@ -450,7 +450,9 @@
       res.candidates.forEach(g => { if (S.byId[g.plant.id]) g.plant = S.byId[g.plant.id]; });
       c.ident = res; c.idState = res.candidates.length ? '' : res.photo === 'not_a_plant' ? 'id_not_a_plant' : 'id_unclear';
       const top = res.candidates[0];
-      if (top) { buzz(25); SFX.tap(); if (!c.plantId && top.confidence >= 55) c.plantId = top.plant.id; }
+      // Pl@ntNet is often right at 30-50%, so what counts is being well ahead of the runner-up
+      const clear = top && (top.confidence >= 55 || (top.confidence >= 30 && top.confidence >= 2 * (c.ident.candidates[1]?.confidence || 0)));
+      if (top) { buzz(25); SFX.tap(); if (!c.plantId && clear) c.plantId = top.plant.id; }
     } catch (e) {
       if (!current()) return;
       c.idState = e.code === 'ai_limit' ? 'id_limit' : e.code === 'ai_no_answer' ? 'id_unclear' : 'id_failed';
