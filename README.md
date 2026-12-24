@@ -134,6 +134,8 @@ No sample players are added once a database is connected; `RAWDAH_DEMO=1` brings
 database cannot be reached the app reports an error and never saves somewhere temporary instead.
 Download `/api/export.csv` now and then as a backup.
 
+`POST /api/me/delete` with a player's `X-Token` removes that player and everything they logged.
+
 ## Changing the plant list
 
 Edit `static/plants.json`. Each entry has an id, English, Arabic and scientific names, a `type`

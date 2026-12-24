@@ -83,6 +83,17 @@ class GameTest(unittest.TestCase):
         self.g.add_finding(self.a, find("neem", photo=photo), now=T0)
         self.assertEqual(self.code(self.g.add_finding, self.b, find("neem", lat=24.8, photo=photo), now=T0), "duplicate_photo")
 
+    def test_a_player_can_be_removed_with_their_finds(self):
+        mine = self.g.add_finding(self.a, find("neem"), now=T0)
+        kept = self.g.add_finding(self.b, find("sidr"), now=T0)["finding_id"]
+        self.g.add_finding(self.b, find("neem", verify_of=mine["finding_id"]), now=T0 + 60)
+        self.g.add_finding(self.a, find("sidr", verify_of=kept), now=T0 + 60)
+        self.g.delete_player(self.a)
+        self.assertEqual([(f["id"], f["verifications"]) for f in self.g.findings()], [(kept, 0)])
+        self.assertIsNone(self.g.load_photo(mine["photo"].split("/")[-1]))
+        self.assertEqual(self.g.profile(self.b)["score"], 25 + 30 + 50 + 10)  # nothing left from the removed find
+        self.player("Noura")  # the name is free again
+
     def test_rejects_bad_input(self):
         self.assertEqual(self.code(self.g.add_finding, self.a, find("date_palm", acc=80), now=T0), "gps_weak")
         self.assertEqual(self.code(self.g.add_finding, self.a, find("triffid"), now=T0), "bad_plant")

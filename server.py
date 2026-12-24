@@ -558,20 +558,36 @@ class Game:
             return 0
         return self.seed_demo(lat, lng, seed=len(rows) + 1)
 
+    # ---- removing players ----------------------------------------------
     def clear_demo(self):
         with self.lock, self.db(write=True) as c:
             ids = [r[0] for r in c.execute("SELECT id FROM players WHERE is_demo=1")]
-            q = ",".join("?" * len(ids))
-            fids = [r[0] for r in c.execute(f"SELECT id FROM findings WHERE player_id IN ({q})", ids)]
-            fq = ",".join("?" * len(fids))
-            # confirmations real players made of demo findings go too
-            fids += [r[0] for r in c.execute(f"SELECT id FROM findings WHERE verify_of IN ({fq})", fids)]
-            fq = ",".join("?" * len(fids))
-            c.execute(f"DELETE FROM events WHERE player_id IN ({q}) OR finding_id IN ({fq})", ids + fids)
-            c.execute(f"DELETE FROM findings WHERE id IN ({fq})", fids)
-            c.execute(f"DELETE FROM badges WHERE player_id IN ({q})", ids)
-            c.execute(f"DELETE FROM players WHERE id IN ({q})", ids)
-            return len(ids)
+            for pid in ids:
+                self._remove_player(c, pid)
+        return len(ids)
+
+    def delete_player(self, player):
+        """A player removes their own account with everything they logged."""
+        with self.lock, self.db(write=True) as c:
+            self._remove_player(c, player["id"])
+        return {"deleted": True}
+
+    def _remove_player(self, c, pid):
+        # confirmations others made of these finds go too, with the points they gave
+        rows = c.execute("SELECT id, photo FROM findings WHERE player_id=? OR verify_of IN"
+                         " (SELECT id FROM findings WHERE player_id=?)", (pid, pid)).fetchall()
+        c.executemany("DELETE FROM events WHERE finding_id=?", [(r["id"],) for r in rows])
+        c.execute("DELETE FROM events WHERE player_id=?", (pid,))
+        c.executemany("DELETE FROM findings WHERE id=?",
+                      [(r["id"],) for r in sorted(rows, key=lambda r: -r["id"])])  # confirmations first
+        for name in [r["photo"] for r in rows if r["photo"]]:
+            if self.remote:
+                c.execute("DELETE FROM photos WHERE name=?", (name,))
+            else:
+                (self.photo_dir / name).unlink(missing_ok=True)
+        for table in ("badges", "identifications"):
+            c.execute(f"DELETE FROM {table} WHERE player_id=?", (pid,))
+        c.execute("DELETE FROM players WHERE id=?", (pid,))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -646,6 +662,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(g.add_finding(self._player(), self._body()), 201)
             if path == "/api/identify":
                 return self._json(g.identify(self._player(), self._body(), self.headers))
+            if path == "/api/me/delete":
+                return self._json(g.delete_player(self._player()))
             if path == "/api/demo/seed":
                 b = self._body()
                 try:
