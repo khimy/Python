@@ -36,7 +36,7 @@ def song(length, bpm, name, drive, peak):
             if drive:
                 for s in range(8): add(mix, rng.normal(size=1800) * np.exp(-np.arange(1800) / 260), T + s * beat / 2, .05, .3)
     finish(mix, name, peak)
-song(181, 84, "howto.wav", 0, .8); song(34, 112, "ad.wav", 1, .9)
+song(181, 84, "howto.wav", 0, .8); song(34, 112, "ad.wav", 1, .9); song(260, 84, "howto-ar.wav", 0, .8)
 def fx(name, dur, parts, peak=.7):
     m = np.zeros((int(dur * SR), 2)); [add(m, y, a, g) for y, a, g in parts]; finish(m, name, peak, .1)
 fx("tap.wav", .25, [(tone(880, .12, 40), 0, 1), (tone(1320, .1, 50), .015, .5)], .4)

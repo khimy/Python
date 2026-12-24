@@ -7,6 +7,8 @@ import art from './art.json';
 export const C = { deep: '#0b2e23', green: '#145240', leaf: '#3fb27f', sand: '#fbf6ea', sand2: '#f3e9d2', gold: '#f0b93f', pink: '#e02a86', muted: '#5d6f66' };
 export const FONT = 'Cairo, sans-serif';
 export const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+export const Arabic = React.createContext(false);
+export const useAr = () => React.useContext(Arabic);
 export type Tap = { t: number; x?: number; y?: number; sound?: string };
 
 export const usePop = (delay = 0, damping = 13) => {
@@ -31,9 +33,9 @@ export const Phone: React.FC<{ h: number; style?: React.CSSProperties; children:
   </div>;
 };
 export const Clip: React.FC<{ id: string; taps?: Tap[]; from?: number; rate?: number }> = ({ id, taps = [], from = 0, rate = 1 }) => {
-  const f = useCurrentFrame(), { fps } = useVideoConfig(), now = from + (f / fps) * rate;
+  const ar = useAr(), f = useCurrentFrame(), { fps } = useVideoConfig(), now = from + (f / fps) * rate;
   return <AbsoluteFill>
-    <OffthreadVideo src={staticFile(`clips/${id}.mp4`)} trimBefore={Math.round(from * fps)} playbackRate={rate} muted style={{ width: '100%', height: '100%' }} />
+    <OffthreadVideo src={staticFile(`clips/${ar ? 'ar/' : ''}${id}.mp4`)} trimBefore={Math.round(from * fps)} playbackRate={rate} muted style={{ width: '100%', height: '100%' }} />
     {taps.map((t, i) => {
       if (t.x == null) return null; const a = now - t.t; if (a < -0.35 || a > 0.7) return null;
       const press = interpolate(a, [-0.35, 0, 0.15], [1.7, 0.8, 1], clamp), o = interpolate(a, [-0.35, -0.1, 0.3, 0.7], [0, 1, 1, 0], clamp);

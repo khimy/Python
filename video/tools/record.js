@@ -1,12 +1,12 @@
 // Records the real app, one clip per scene, paced to the narration.
-// usage: node record.js <port> <howto|ad> <frames folder>
+// usage: node record.js <port> <howto|ad> <frames folder> [ar]
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
-const [port, which, tmp] = process.argv.slice(2), URL = `http://127.0.0.1:${port}/`, ROOT = path.join(__dirname, '..');
-const voice = JSON.parse(fs.readFileSync(ROOT + '/src/voice.json')), sleep = ms => new Promise(r => setTimeout(r, ms));
+const [port, which, tmp, lang = 'en'] = process.argv.slice(2), ar = lang === 'ar', URL = `http://127.0.0.1:${port}/`, ROOT = path.join(__dirname, '..');
+const en = JSON.parse(fs.readFileSync(ROOT + '/src/voice.json')), voice = ar ? JSON.parse(fs.readFileSync(ROOT + '/src/voice-ar.json')) : en, sleep = ms => new Promise(r => setTimeout(r, ms));
 const START = { latitude: 24.6652, longitude: 46.7378 };
 (async () => {
   const b = await chromium.launch();
-  const ctx = await b.newContext({ viewport: { width: 780, height: 1688 }, isMobile: true, hasTouch: true, geolocation: { ...START, accuracy: 4 }, permissions: ['geolocation'], locale: 'en-US' });
+  const ctx = await b.newContext({ viewport: { width: 780, height: 1688 }, isMobile: true, hasTouch: true, geolocation: { ...START, accuracy: 4 }, permissions: ['geolocation'], locale: ar ? 'ar-SA' : 'en-US' });
   await ctx.route(u => u.pathname === '/', async r => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()).replace('width=device-width, initial-scale=1', 'width=390') }); });
   const p = await ctx.newPage(); p.setDefaultTimeout(9000); p.on('pageerror', e => console.log('PAGEERROR', e.message));
   await p.goto(URL); await sleep(1500);
@@ -16,7 +16,8 @@ const START = { latitude: 24.6652, longitude: 46.7378 };
     cdp.send('Page.screencastFrameAck', { sessionId: ev.sessionId }).catch(() => {});
   });
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 93, maxWidth: 780, maxHeight: 1688 });
-  const at = async s => { const d = t0 + s * 1000 - Date.now(); if (d > 0) await sleep(d); };
+  let pace = 1;   // cues are timed to the English voice and stretched to fit the Arabic one
+  const at = async s => { s *= pace; const d = t0 + s * 1000 - Date.now(); if (d > 0) await sleep(d); };
   const tap = async (sel, o) => {
     const box = await p.locator(sel).first().boundingBox();
     if (box) taps.push({ t: (Date.now() - t0) / 1000 + 0.05, x: (o ? box.x + o.x : box.x + box.width / 2) / 390, y: (o ? box.y + o.y : box.y + box.height / 2) / 844 });
@@ -26,7 +27,7 @@ const START = { latitude: 24.6652, longitude: 46.7378 };
   const scroll = (sel, top) => p.$eval(sel, (e, top) => e.scrollTo({ top, behavior: 'smooth' }), top);
   const photo = async f => { const wait = p.waitForEvent('filechooser'); await tap('#photo-slot'); await (await wait).setFiles(`${ROOT}/public/plants/${f}.jpg`); mark('shutter'); };
   const scene = async (id, secs, run) => {
-    const last = frames[frames.length - 1]; t0 = Date.now(); taps = []; const from = frames.length; await run(); await at(secs);
+    const last = frames[frames.length - 1]; pace = en[id] ? voice[id] / en[id] : 1; t0 = Date.now(); taps = []; const from = frames.length; await run(); pace = 1; await at(secs);
     const end = Date.now(), list = [...(last ? [{ f: last.f, t: t0 }] : []), ...frames.slice(from)];
     let txt = 'ffconcat version 1.0\n'; list.forEach((x, i) => { txt += `file '${x.f}'\nduration ${(Math.max(1, (list[i + 1]?.t ?? end) - x.t) / 1000).toFixed(3)}\n`; });
     fs.writeFileSync(`${tmp}/${id}.txt`, txt + `file '${list[list.length - 1].f}'\n`); log[id] = { secs: (end - t0) / 1000, taps }; console.log(id, log[id].secs, 'narration', voice[id] ?? '', 'frames', list.length);
@@ -34,10 +35,10 @@ const START = { latitude: 24.6652, longitude: 46.7378 };
   const need = id => voice[id] + 1.1;
   const join = async (name, type) => { await tap('#name-input'); await p.keyboard.type(name, { delay: type }); await sleep(500); await tap('#avatars button:nth-child(4)'); await sleep(500); };
   const walk = async (to, steps, ms) => { for (let i = 1; i <= steps; i++) { await ctx.setGeolocation({ latitude: START.latitude + (to.lat - START.latitude) * i / steps, longitude: START.longitude + (to.lng - START.longitude) * i / steps, accuracy: 4 }); await sleep(ms); } };
-  const all = await (await fetch(URL + 'api/findings')).json(), target = all.filter(f => f.player === 'Noura' && f.photo)[0];
+  const all = await (await fetch(URL + 'api/findings')).json(), target = all.filter(f => f.player === (ar ? 'نورة' : 'Noura') && f.photo)[0];
 
   if (which === 'howto') {
-    await scene('join', need('join'), async () => { await at(5.2); await join('Sara', 170); await at(9.4); await tap('#btn-start'); mark('chime'); });
+    await scene('join', need('join'), async () => { await at(5.2); await join(ar ? 'سارة' : 'Sara', 170); await at(9.4); await tap('#btn-start'); mark('chime'); });
     await scene('map', need('map'), async () => { await at(2); await walk({ lat: START.latitude + 0.00012, lng: START.longitude + 0.0001 }, 10, 260); await at(8.2); await p.$eval('#radar', e => e.scrollBy({ left: 260, behavior: 'smooth' })); await at(10.4); await p.$eval('#radar', e => e.scrollTo({ left: 0, behavior: 'smooth' })); });
     await scene('photo', need('photo'), async () => { await at(3); await tap('#fab'); await at(5.6); await photo('tecoma_c'); });
     await scene('recognise', need('recognise'), async () => { await p.waitForSelector('.guess'); await at(4.5); await scroll('#sheet-body', 330); });
@@ -52,7 +53,7 @@ const START = { latitude: 24.6652, longitude: 46.7378 };
     await scene('ranks', need('ranks'), async () => { await at(.8); await tap('[data-view=ranks]'); await at(4); await tap('[data-period=all]'); await at(6.6); await tap('[data-view=profile]'); await at(8.6); await scroll('#view-profile', 230); });
     await scene('lang', need('lang'), async () => { await at(1.6); await scroll('#view-profile', 5000); await at(4.6); await tap('#btn-lang'); await at(6.6); await tap('[data-view=map]'); await at(8.6); await tap('[data-view=collection]'); });
   } else {
-    await join('Sara', 30); await p.click('#btn-start'); await sleep(3500);
+    await join(ar ? 'سارة' : 'Sara', 30); await p.click('#btn-start'); await sleep(3500);
     await scene('ad_map', 4, async () => { await walk({ lat: START.latitude + .0003, lng: START.longitude + .0002 }, 14, 200); });
     await scene('ad_snap', 6.5, async () => { await at(.3); await tap('#fab'); await at(1.2); await photo('date_palm_2'); await p.waitForSelector('.guess'); mark('chime'); });
     await scroll('#sheet-body', 2000); await sleep(700);
@@ -62,6 +63,6 @@ const START = { latitude: 24.6652, longitude: 46.7378 };
     await scene('ad_book', 3.5, async () => { await at(.2); await tap('[data-view=collection]'); });
   }
   await b.close();
-  for (const id of Object.keys(log)) execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-safe', '0', '-f', 'concat', '-i', `${tmp}/${id}.txt`, '-vf', 'fps=30,scale=780:1688,tpad=stop_mode=clone:stop_duration=1', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-g', '15', '-pix_fmt', 'yuv420p', `${ROOT}/public/clips/${id}.mp4`]);
-  fs.writeFileSync(`${ROOT}/src/clips-${which}.json`, JSON.stringify(log, null, 1));
+  for (const id of Object.keys(log)) execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-safe', '0', '-f', 'concat', '-i', `${tmp}/${id}.txt`, '-vf', 'fps=30,scale=780:1688,tpad=stop_mode=clone:stop_duration=1', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-g', '15', '-pix_fmt', 'yuv420p', `${ROOT}/public/clips/${ar ? 'ar/' : ''}${id}.mp4`]);
+  fs.writeFileSync(`${ROOT}/src/clips-${which}${ar ? '-ar' : ''}.json`, JSON.stringify(log, null, 1));
 })().catch(e => { console.log(String(e).slice(0, 700)); process.exit(1); });
