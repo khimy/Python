@@ -119,7 +119,8 @@ class PlantNetTest(unittest.TestCase):
 
     def reply(self, body=None, status=None):
         if status:
-            err = recognise.urllib.error.HTTPError("https://x/?api-key=secret-key", status, "no", {}, None)
+            err = recognise.urllib.error.HTTPError("https://x/?api-key=secret-key", status, "no", {},
+                                                   io.BytesIO(b'{"message": "bad secret-key"}'))
             return mock.patch.object(recognise.urllib.request, "urlopen", side_effect=err)
         opened = mock.MagicMock()
         opened.__enter__.return_value.read.return_value = json.dumps(body).encode()
@@ -152,11 +153,14 @@ class PlantNetTest(unittest.TestCase):
             with self.reply(status=status), contextlib.redirect_stderr(log), self.assertRaises(RecogniseError) as cm:
                 self.p.identify(b"x")
             self.assertEqual(cm.exception.code, code)
+            self.assertIn("bad [key]", log.getvalue())
             self.assertNotIn("secret-key", log.getvalue() + str(cm.exception))
 
     def test_free_service_is_preferred_and_paid_one_is_opt_in(self):
-        with mock.patch.dict(recognise.os.environ, {"PLANTNET_API_KEY": " k "}):
-            self.assertIsInstance(recognise.choose(PLANTS, on_vercel=True), PlantNet)
+        with mock.patch.dict(recognise.os.environ, {"PLANTNET_API_KEY": ' "k"\n'}):
+            r = recognise.choose(PLANTS, on_vercel=True)
+            self.assertIsInstance(r, PlantNet)
+            self.assertEqual(r.key, "k")
         with mock.patch.dict(recognise.os.environ, clear=True):
             r = recognise.choose(PLANTS, on_vercel=True)
             self.assertFalse(r.on_vercel)

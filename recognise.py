@@ -313,10 +313,14 @@ class PlantNet:
             with urllib.request.urlopen(request, timeout=25) as r:
                 raw = json.load(r)
         except urllib.error.HTTPError as e:
+            try:
+                why = _clean(json.loads(e.read(2000)).get("message"), 150).replace(self.key, "[key]")
+            except (OSError, ValueError, AttributeError, KeyError):
+                why = ""
             e.close()
             if e.code == 404:  # how Pl@ntNet says "this is not a plant"
                 return {"photo": "not_a_plant", "attributes": [], "candidates": []}
-            print(f"recognition failed: Pl@ntNet HTTP {e.code}", file=sys.stderr)  # never log the URL: it holds the key
+            print(f"recognition failed: Pl@ntNet HTTP {e.code} {why} ({len(self.key)}-character key)", file=sys.stderr)  # never log the URL: it holds the key
             raise RecogniseError("ai_limit" if e.code == 429 else "ai_unavailable", f"HTTP {e.code}")
         except (OSError, ValueError) as e:
             print(f"recognition failed: Pl@ntNet {type(e).__name__}", file=sys.stderr)
@@ -364,7 +368,7 @@ class PlantNet:
 
 def choose(plants, on_vercel=False):
     """The free service when its key is set, otherwise the paid one if it has been set up."""
-    key = os.environ.get("PLANTNET_API_KEY", "").strip()
+    key = os.environ.get("PLANTNET_API_KEY", "").strip().strip("\"'")  # tolerate a pasted-in quote or newline
     if key:
         return PlantNet(plants, key)
     return Recogniser(plants, on_vercel=on_vercel and os.environ.get("RAWDAH_PAID_AI") == "1")
