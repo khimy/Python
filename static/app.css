@@ -285,6 +285,41 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: v
 .sheet .btn { margin-top: 16px; }
 .hint { font-size: 12.5px; color: var(--muted); text-align: center; margin-top: 8px; min-height: 1.3em; }
 
+/* ---------- recognition ---------- */
+.scanner { display: none; position: absolute; inset: 0; pointer-events: none; }
+.photo-slot.scanning .scanner { display: block; background: linear-gradient(rgba(11, 46, 35, .28), rgba(11, 46, 35, .28)); }
+.scanner::before { content: ""; position: absolute; inset-inline: 0; top: 0; height: 34%; background: linear-gradient(transparent, rgba(95, 240, 170, .5)); border-bottom: 2px solid #8dffc4; box-shadow: 0 6px 24px rgba(95, 240, 170, .7); animation: scan 1.7s ease-in-out infinite alternate; }
+.scanner::after { content: ""; position: absolute; inset: 14px; border-radius: 14px;
+  background: linear-gradient(90deg, #fff 24px, transparent 0 calc(100% - 24px), #fff 0) top / 100% 3px no-repeat, linear-gradient(90deg, #fff 24px, transparent 0 calc(100% - 24px), #fff 0) bottom / 100% 3px no-repeat,
+    linear-gradient(#fff 24px, transparent 0 calc(100% - 24px), #fff 0) left / 3px 100% no-repeat, linear-gradient(#fff 24px, transparent 0 calc(100% - 24px), #fff 0) right / 3px 100% no-repeat; animation: frame 1.2s ease-in-out infinite alternate; }
+@keyframes scan { from { transform: translateY(-100%); } to { transform: translateY(195%); } }
+@keyframes frame { to { transform: scale(.96); opacity: .7; } }
+.scan-msg { display: flex; align-items: center; gap: 10px; padding: 14px; border-radius: 16px; background: var(--g100); color: var(--g800); font-weight: 700; }
+.scan-msg i { width: 20px; height: 20px; border-radius: 50%; border: 3px solid var(--g400); border-top-color: transparent; animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.id-note { font-size: 13px; color: var(--muted); line-height: 1.45; margin-bottom: 8px; }
+.id-note.warn { padding: 11px 13px; border-radius: 14px; background: #fff4dc; color: #6b4a08; font-weight: 600; }
+.id-head { font-weight: 800; color: var(--g800); margin: 4px 0 8px; }
+.id-head.small { font-size: 13px; margin-top: 12px; }
+.guess { --c: var(--common); display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; margin-bottom: 8px; border-radius: 16px; background: #fff; border: 2px solid var(--line); text-align: start; animation: guessIn .5s var(--spring) backwards; animation-delay: calc(var(--i) * 90ms); }
+@keyframes guessIn { from { opacity: 0; transform: translateY(16px) scale(.96); } }
+.guess .plant-art { width: 50px; height: 50px; flex: none; }
+.guess.on { border-color: var(--pink); background: #fff0f7; box-shadow: 0 4px 14px rgba(214, 36, 127, .2); }
+.guess .who { flex: 1; min-width: 0; } .guess .who b, .guess .who small { display: block; }
+.guess .who small { color: var(--muted); }
+.guess em { display: inline-block; font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 8px; margin-top: 4px; border-radius: 99px; background: #ece3ff; color: #5b34a8; }
+.conf { flex: none; width: 82px; text-align: end; } .conf small { font-weight: 700; font-size: 11.5px; color: var(--muted); }
+.conf i { display: block; height: 6px; margin-top: 4px; border-radius: 9px; background: var(--line); overflow: hidden; }
+.conf u { display: block; height: 100%; border-radius: 9px; background: #b8b8b8; }
+.guess.strong u { background: var(--g400); } .guess.strong .conf small { color: var(--g600); } .guess.likely u { background: var(--gold); }
+.seen { list-style: none; display: grid; gap: 6px; margin: 0; padding: 0; font-size: 13.5px; line-height: 1.4; }
+.seen li { display: flex; gap: 8px; align-items: baseline; }
+.seen b { flex: none; font-size: 11.5px; padding: 2px 9px; border-radius: 99px; background: var(--g100); color: var(--g700); }
+.linkish { padding: 8px 2px; font-weight: 700; font-size: 14px; color: var(--g600); text-decoration: underline; text-underline-offset: 3px; }
+.status { font-size: 13.5px; font-weight: 600; color: var(--g700); margin: 10px 0; }
+.tile .new { position: absolute; top: 24px; inset-inline-start: 6px; font-style: normal; font-size: 13px; }
+[hidden] { display: none !important; }
+
 .detail-hero { --c: var(--common); position: relative; border-radius: 20px; overflow: hidden; aspect-ratio: 16 / 10; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #fff, color-mix(in srgb, var(--c) 28%, #fff)); margin-bottom: 14px; }
 .detail-hero .plant-art { width: 46%; animation: sway 4s ease-in-out infinite; transform-origin: 50% 95%; }
 .detail-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

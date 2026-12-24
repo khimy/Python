@@ -2,7 +2,8 @@
 """Rawdah Quest server.
 
 A location-based plant-finding game for Saudi neighbourhood gardens.
-Standard library only: run `python server.py` and open http://localhost:8000
+Run `python server.py` and open http://localhost:8000. Only the optional photo recognition
+(recognise.py) needs a package; the game itself uses the standard library.
 """
 import argparse
 import base64
@@ -24,6 +25,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from recognise import RecogniseError, Recogniser
+
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
 RIYADH = timezone(timedelta(hours=3))
@@ -38,6 +41,8 @@ PIONEER_POINTS = 30     # first player ever to log a species
 MAX_BODY = 4 * 1024 * 1024
 MAX_PHOTO = 2_500_000
 MIN_SECONDS_BETWEEN_FINDS = 5
+IDENTIFY_PER_PLAYER = 40   # photo recognitions a day: each one costs money
+IDENTIFY_PER_DAY = 500
 
 PLANTS = {p["id"]: p for p in json.loads((STATIC / "plants.json").read_text("utf-8"))}
 
@@ -57,10 +62,19 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE TABLE IF NOT EXISTS badges (
   player_id INTEGER NOT NULL, badge_id TEXT NOT NULL, created_at REAL NOT NULL,
   PRIMARY KEY (player_id, badge_id));
+CREATE TABLE IF NOT EXISTS species (
+  id TEXT PRIMARY KEY, data TEXT NOT NULL, created_at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS identifications (
+  id TEXT PRIMARY KEY, player_id INTEGER NOT NULL REFERENCES players(id),
+  photo_hash TEXT NOT NULL, result TEXT, created_at REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_identifications_time ON identifications(created_at);
 CREATE INDEX IF NOT EXISTS idx_findings_player ON findings(player_id);
 CREATE INDEX IF NOT EXISTS idx_findings_plant ON findings(plant_id);
 CREATE INDEX IF NOT EXISTS idx_events_player ON events(player_id, created_at);
 """
+
+# added after the first release; older databases get them on start
+FINDING_COLUMNS = {"ai_confidence": "INTEGER", "attributes": "TEXT"}
 
 
 class ApiError(Exception):
@@ -97,16 +111,24 @@ def streak_days(days, today):
 
 
 class Game:
-    def __init__(self, data_dir, max_accuracy=50.0, demo=False):
+    def __init__(self, data_dir, max_accuracy=50.0, demo=False, recogniser=None, identify_per_day=IDENTIFY_PER_DAY):
         self.demo = demo  # hosted demo: visitors may ask for sample players near them
         self.data_dir = Path(data_dir)
         self.photo_dir = self.data_dir / "photos"
         self.photo_dir.mkdir(parents=True, exist_ok=True)
         self.db_path = self.data_dir / "rawdah.db"
         self.max_accuracy = max_accuracy
+        self.recogniser = recogniser
+        self.identify_per_day = identify_per_day
         self.lock = threading.Lock()
+        self.extra = {}  # species players found that are not in plants.json
         with self.db() as c:
             c.executescript(SCHEMA)
+            have = {row["name"] for row in c.execute("PRAGMA table_info(findings)")}
+            for col, kind in FINDING_COLUMNS.items():
+                if col not in have:
+                    c.execute(f"ALTER TABLE findings ADD COLUMN {col} {kind}")
+            self._load_extra(c)
 
     @contextmanager
     def db(self):
@@ -122,6 +144,65 @@ class Game:
             raise
         finally:
             conn.close()
+
+    # ---- species -------------------------------------------------------
+    def _load_extra(self, c):
+        self.extra = {row["id"]: json.loads(row["data"]) for row in c.execute("SELECT id, data FROM species")}
+
+    def plant(self, plant_id):
+        if not isinstance(plant_id, str):
+            return None
+        return PLANTS.get(plant_id) or self.extra.get(plant_id)
+
+    def extra_species(self):
+        """Species outside plants.json that someone has logged."""
+        with self.db() as c:
+            self._load_extra(c)
+            logged = {row[0] for row in c.execute("SELECT DISTINCT plant_id FROM findings")}
+        return [p for pid, p in self.extra.items() if pid in logged]
+
+    def identify(self, player, body, headers=None, now=None):
+        """Recognise the plant in a photo and remember the answer for add_finding."""
+        now = now or time.time()
+        if not self.recogniser or not self.recogniser.available(headers):
+            raise ApiError(503, "ai_unavailable")
+        raw = self.decode_photo(body.get("photo"))
+        iid = secrets.token_urlsafe(12)
+        with self.lock, self.db() as c:
+            mine, everyone = c.execute(
+                "SELECT COALESCE(SUM(player_id=?),0), COUNT(*) FROM identifications WHERE created_at>?",
+                (player["id"], now - 86400)).fetchone()
+            if mine >= IDENTIFY_PER_PLAYER or everyone >= self.identify_per_day:
+                raise ApiError(429, "ai_limit")
+            c.execute("INSERT INTO identifications VALUES (?,?,?,NULL,?)",
+                      (iid, player["id"], hashlib.sha256(raw).hexdigest(), now))
+        try:
+            result = self.recogniser.identify(raw, headers)
+        except RecogniseError as e:
+            if e.code == "ai_unavailable":  # nothing was recognised, so it does not use up the allowance
+                with self.lock, self.db() as c:
+                    c.execute("DELETE FROM identifications WHERE id=?", (iid,))
+            raise ApiError(503 if e.code == "ai_unavailable" else 422, e.code)
+        with self.lock, self.db() as c:
+            c.execute("UPDATE identifications SET result=? WHERE id=?", (json.dumps(result, ensure_ascii=False), iid))
+        return {"id": iid, "photo": result["photo"], "attributes": result["attributes"],
+                "candidates": [{**cand, "plant": self.plant(cand["plant"]["id"]) or cand["plant"]}
+                               for cand in result["candidates"]]}
+
+    def _recognised(self, player, body):
+        """What the server itself recognised in this very photo: (attributes, {plant_id: candidate})."""
+        iid = body.get("identify_id")
+        if not isinstance(iid, str):
+            return [], {}
+        with self.db() as c:
+            row = c.execute("SELECT photo_hash, result FROM identifications WHERE id=? AND player_id=?",
+                            (iid, player["id"])).fetchone()
+        if not row or not row["result"]:
+            return [], {}
+        if hashlib.sha256(self.decode_photo(body.get("photo"))).hexdigest() != row["photo_hash"]:
+            return [], {}
+        result = json.loads(row["result"])
+        return result["attributes"], {cand["plant"]["id"]: cand for cand in result["candidates"]}
 
     # ---- players -------------------------------------------------------
     def create_player(self, name, avatar, is_demo=0, now=None):
@@ -175,12 +256,13 @@ class Game:
                     **self.stats(c, player["id"])}
 
     def _earned_badges(self, s):
-        sp = [PLANTS[p] for p in s["species"] if p in PLANTS]
+        sp = [p for p in map(self.plant, s["species"]) if p]
         checks = {
             "first_find": s["finds"] + s["verifications"] >= 1,
             "five_species": len(sp) >= 5,
             "fifteen_species": len(sp) >= 15,
-            "all_species": len(sp) >= len(PLANTS),
+            "all_species": all(p in s["species"] for p in PLANTS),
+            "discoverer": any(p.get("extra") for p in sp),
             "tree_hugger": sum(p["type"] == "tree" for p in sp) >= 5,
             "flower_power": sum(p["type"] in ("flower", "shrub") for p in sp) >= 5,
             "sharp_eye": s["precise"] >= 5,
@@ -194,8 +276,9 @@ class Game:
         return [b for b, ok in checks.items() if ok]
 
     # ---- findings ------------------------------------------------------
-    def save_photo(self, data_url):
-        m = re.match(r"^data:image/jpeg;base64,(.+)$", data_url or "", re.S)
+    @staticmethod
+    def decode_photo(data_url):
+        m = re.match(r"^data:image/jpeg;base64,(.+)$", data_url if isinstance(data_url, str) else "", re.S)
         if not m:
             raise ApiError(400, "photo_required")
         try:
@@ -206,6 +289,10 @@ class Game:
             raise ApiError(400, "photo_required")
         if len(raw) > MAX_PHOTO:
             raise ApiError(413, "photo_too_large")
+        return raw
+
+    def save_photo(self, data_url):
+        raw = self.decode_photo(data_url)
         name = secrets.token_hex(16) + ".jpg"
         (self.photo_dir / name).write_bytes(raw)
         return name
@@ -213,7 +300,9 @@ class Game:
     def add_finding(self, player, body, now=None, photo_optional=False):
         now = now or time.time()
         pid = player["id"]
-        plant = PLANTS.get(body.get("plant_id"))
+        attributes, recognised = self._recognised(player, body)
+        chosen = recognised.get(body.get("plant_id")) if isinstance(body.get("plant_id"), str) else None
+        plant = self.plant(body.get("plant_id")) or (chosen and chosen["plant"])
         if not plant:
             raise ApiError(400, "bad_plant")
         try:
@@ -227,6 +316,11 @@ class Game:
         if acc > self.max_accuracy:
             raise ApiError(422, "gps_weak", max_accuracy=self.max_accuracy)
         verify_of = body.get("verify_of")
+        if plant.get("extra") and plant["id"] not in self.extra:
+            with self.lock, self.db() as c:
+                c.execute("INSERT OR IGNORE INTO species VALUES (?,?,?)",
+                          (plant["id"], json.dumps(plant, ensure_ascii=False), now))
+                self._load_extra(c)
 
         with self.lock, self.db() as c:
             last = c.execute("SELECT MAX(created_at) FROM findings WHERE player_id=?", (pid,)).fetchone()[0]
@@ -248,7 +342,8 @@ class Game:
                     raise ApiError(409, "already_verified")
                 if distance_m(lat, lng, target["lat"], target["lng"]) > VERIFY_RANGE_M:
                     raise ApiError(422, "too_far")
-                plant = PLANTS[target["plant_id"]]
+                plant = self.plant(target["plant_id"])
+                chosen = recognised.get(plant["id"])
                 breakdown.append({"kind": "verify", "points": VERIFY_POINTS})
             else:
                 for r in c.execute("SELECT id, player_id, lat, lng FROM findings "
@@ -274,9 +369,11 @@ class Game:
                 photo = self.save_photo(body.get("photo"))
 
             cur = c.execute(
-                "INSERT INTO findings(player_id, plant_id, lat, lng, accuracy, altitude, photo, verify_of, created_at)"
-                " VALUES (?,?,?,?,?,?,?,?,?)",
-                (pid, plant["id"], lat, lng, acc, alt, photo, verify_of, now))
+                "INSERT INTO findings(player_id, plant_id, lat, lng, accuracy, altitude, photo, verify_of, created_at,"
+                " ai_confidence, attributes) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (pid, plant["id"], lat, lng, acc, alt, photo, verify_of, now,
+                 chosen["confidence"] if chosen else None,
+                 json.dumps(attributes, ensure_ascii=False) if attributes else None))
             fid = cur.lastrowid
 
             mid = self.stats(c, pid, now)
@@ -295,7 +392,7 @@ class Game:
             after["badges"] += new_badges
 
         return {
-            "finding_id": fid, "plant_id": plant["id"], "lat": lat, "lng": lng, "accuracy": acc,
+            "finding_id": fid, "plant_id": plant["id"], "plant": plant, "lat": lat, "lng": lng, "accuracy": acc,
             "photo": f"/photos/{photo}" if photo else None,
             "breakdown": breakdown, "total": sum(b["points"] for b in breakdown),
             "new_species": new_species, "is_verify": target is not None,
@@ -319,7 +416,8 @@ class Game:
             "photo": f"/photos/{r['photo']}" if r["photo"] else None,
             "player": r["name"], "avatar": r["avatar"], "created_at": r["created_at"],
             "verifications": r["verifications"], "mine": r["player_id"] == viewer_id,
-            "verified_by_me": bool(r["by_me"]),
+            "verified_by_me": bool(r["by_me"]), "ai_confidence": r["ai_confidence"],
+            "attributes": json.loads(r["attributes"]) if r["attributes"] else [],
         } for r in rows]
 
     def leaderboard(self, period="all", viewer_id=None, now=None):
@@ -347,13 +445,14 @@ class Game:
             rows = c.execute("SELECT plant_id, COUNT(*) n FROM findings WHERE verify_of IS NULL GROUP BY plant_id")
             counts = {r["plant_id"]: r["n"] for r in rows}
             players = c.execute("SELECT COUNT(*) FROM players").fetchone()[0]
-        return {"counts": counts, "total": sum(counts.values()), "species_found": len(counts),
+        return {"counts": counts, "total": sum(counts.values()), "species_found": sum(p in PLANTS for p in counts),
+                "extra_found": sum(p not in PLANTS for p in counts),
                 "species_total": len(PLANTS), "players": players}
 
     # ---- export --------------------------------------------------------
     def export_rows(self, base_url=""):
         for f in sorted(self.findings(limit=1_000_000), key=lambda f: f["id"]):
-            p = PLANTS.get(f["plant_id"], {})
+            p = self.plant(f["plant_id"]) or {}
             yield {
                 "id": f["id"], "plant_id": f["plant_id"], "name_en": p.get("name_en", ""),
                 "name_ar": p.get("name_ar", ""), "scientific_name": p.get("sci", ""), "type": p.get("type", ""),
@@ -362,6 +461,9 @@ class Game:
                 "found_by": f["player"],
                 "found_at": datetime.fromtimestamp(f["created_at"], RIYADH).isoformat(timespec="seconds"),
                 "confirmations": f["verifications"],
+                "identified_by": "photo recognition" if f["ai_confidence"] is not None else "player",
+                "recognition_confidence": f["ai_confidence"],
+                "visible_attributes": "; ".join(f"{a['part']}: {a['en']}" for a in f["attributes"]),
                 "photo_url": (base_url + f["photo"]) if f["photo"] else "",
             }
 
@@ -369,7 +471,8 @@ class Game:
         rows = list(self.export_rows(base_url))
         out = io.StringIO()
         fields = ["id", "plant_id", "name_en", "name_ar", "scientific_name", "type", "latitude", "longitude",
-                  "accuracy_m", "altitude_m", "found_by", "found_at", "confirmations", "photo_url"]
+                  "accuracy_m", "altitude_m", "found_by", "found_at", "confirmations", "identified_by",
+                  "recognition_confidence", "visible_attributes", "photo_url"]
         w = csv.DictWriter(out, fieldnames=fields)
         w.writeheader()
         w.writerows(rows)
@@ -511,6 +614,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"token": created["token"], "me": g.profile(player)}, 201)
             if path == "/api/findings":
                 return self._json(g.add_finding(self._player(), self._body()), 201)
+            if path == "/api/identify":
+                return self._json(g.identify(self._player(), self._body(), self.headers))
             if path == "/api/demo/seed":
                 b = self._body()
                 try:
@@ -524,7 +629,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(g.profile(self._player()))
         if path == "/api/config":
             return self._json({"max_accuracy": g.max_accuracy, "verify_range": VERIFY_RANGE_M, "demo": g.demo,
-                               "levels": LEVELS, "rarity_points": RARITY_POINTS})
+                               "levels": LEVELS, "rarity_points": RARITY_POINTS,
+                               "recognition": bool(g.recogniser and g.recogniser.available(self.headers))})
+        if path == "/api/species":
+            return self._json(g.extra_species())
         if path == "/api/findings":
             p = self._player(required=False)
             return self._json(g.findings(p["id"] if p else None))
@@ -592,9 +700,12 @@ def main():
                     help="public demo mode: visitors get sample players and plants around wherever they are")
     ap.add_argument("--seed-demo", metavar="LAT,LNG", help="add demo players and findings around a point, then exit")
     ap.add_argument("--clear-demo", action="store_true", help="remove demo players and their findings, then exit")
+    ap.add_argument("--identify-per-day", type=int, default=IDENTIFY_PER_DAY,
+                    help="most photo recognitions to pay for per day, all players together")
     args = ap.parse_args()
 
-    game = Game(args.data, args.max_accuracy, demo=args.demo)
+    game = Game(args.data, args.max_accuracy, demo=args.demo, recogniser=Recogniser(PLANTS),
+                identify_per_day=args.identify_per_day)
     if args.clear_demo:
         print(f"Removed {game.clear_demo()} demo players")
         return
@@ -604,6 +715,7 @@ def main():
         return
     srv = make_server(game, args.host, args.port)
     print(f"Rawdah Quest is running on http://localhost:{args.port}  (data in {game.data_dir})")
+    print("Photo recognition is " + ("on" if game.recogniser.available() else "off: see README.md to turn it on"))
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

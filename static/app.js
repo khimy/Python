@@ -21,11 +21,21 @@
       badges: 'Badges', community: 'Community garden count', how_title: 'How to play', settings: 'Settings',
       language: 'Language', sound: 'Sound', on: 'On', off: 'Off', export_csv: 'Download all findings', export_geo: 'Download map data',
       respect: 'Stay on public paths, do not pick or damage plants, and only photograph gardens you are welcome in.',
-      how: ['Walk around your neighbourhood parks and gardens.', 'Spot a plant, tap the pink camera button and take its photo.', 'Choose the species. Your phone records the exact GPS position.', 'Earn points, unlock new species, badges and levels.', 'Visit plants found by others and confirm them for bonus points.'],
+      how: ['Walk around your neighbourhood parks and gardens.', 'Spot a plant, tap the pink camera button and take its photo.', 'The app recognises the plant, or you choose it yourself. Your phone records the exact GPS position.', 'Earn points, unlock new species, badges and levels.', 'Visit plants found by others and confirm them for bonus points.'],
       s_points: 'Points', s_plants: 'Plants', s_species: 'Species', s_confirm: 'Confirmed', s_players: 'Explorers',
       to_next: '{n} points to level {l}', max_level: 'Top level reached',
       gps_search: 'Searching for GPS…', gps_off: 'Location is off', gps_https: 'Location needs HTTPS', gps_acc: 'GPS ±{n} m',
       log_title: 'Log a plant', log_sub: 'Take a photo, choose the species, and we pin the exact spot.',
+      log_sub_ai: 'Take a photo. We recognise the plant and pin the exact spot.',
+      scan: ['Looking at the shape…', 'Reading the leaves…', 'Checking flowers and fruit…', 'Comparing species…'],
+      id_title: 'We think it is', id_unsure: 'Not certain. Which one looks right?', id_seen: 'What we saw', id_other: 'Choose it myself', id_new: 'New to the book',
+      id_strong: 'Strong match', id_likely: 'Likely', id_possible: 'Possible',
+      id_not_a_plant: 'No plant found in this photo. Retake it, or choose the species yourself.', id_unclear: 'Could not recognise this one. Try a closer photo of a leaf or flower, or choose it yourself.',
+      id_failed: 'Recognition is not available right now. Choose the species yourself.', id_limit: 'Recognition has reached its limit for today. Choose the species yourself.',
+      id_privacy: 'The photo is sent to an AI service to recognise the plant.', id_by_photo: 'Recognised from the photo',
+      part_growth: 'Shape', part_leaf: 'Leaves', part_flower: 'Flowers', part_fruit: 'Fruit', part_stem: 'Stem',
+      st_native: 'Native to Saudi Arabia', st_cultivated: 'Planted in Saudi gardens', st_unusual: 'Unusual in Saudi Arabia',
+      col_extra: '+{n} new to the book',
       confirm_title: 'Confirm this plant', confirm_sub: 'Take your own photo of it to confirm the finding.',
       step_photo: 'Photo', step_species: 'Which plant is it?', step_gps: 'Location',
       take_photo: 'Tap to take a photo', retake: 'Retake', search: 'Search plants…',
@@ -45,7 +55,7 @@
       levels: ['Seed', 'Sprout', 'Seedling', 'Gardener', 'Explorer', 'Naturalist', 'Botanist', 'Oasis Keeper', 'Garden Guardian', 'Legend of the Rawdah'],
       b_first_find: 'First find', b_five_species: '5 species', b_fifteen_species: '15 species', b_all_species: 'Complete book',
       b_tree_hugger: 'Tree friend', b_flower_power: 'Flower power', b_sharp_eye: 'Sharp eye', b_streak_3: '3-day streak', b_streak_7: '7-day streak',
-      b_verifier: 'Fact checker', b_rare_find: 'Rare find', b_legend: 'Legend hunter', b_collector_25: '25 plants',
+      b_verifier: 'Fact checker', b_rare_find: 'Rare find', b_legend: 'Legend hunter', b_collector_25: '25 plants', b_discoverer: 'Discoverer',
       demo_note: 'Demo: sample explorers are added near you, and data is cleared from time to time.',
       err_name_taken: 'That name is taken. Try another.', err_bad_name: 'Use 2 to 20 characters.', err_network: 'No connection. Try again.',
       err_gps_weak: 'GPS is not accurate enough yet. Move into the open and wait a moment.', err_photo_required: 'Please take a photo.',
@@ -66,11 +76,21 @@
       badges: 'الأوسمة', community: 'إحصاء حدائق الحي', how_title: 'طريقة اللعب', settings: 'الإعدادات',
       language: 'اللغة', sound: 'الصوت', on: 'مفعّل', off: 'مغلق', export_csv: 'تنزيل جميع الاكتشافات', export_geo: 'تنزيل بيانات الخريطة',
       respect: 'التزم بالممرات العامة، ولا تقطف النباتات أو تتلفها، ولا تصوّر إلا في الحدائق المسموح بدخولها.',
-      how: ['تجوّل في حدائق ومتنزهات حيّك.', 'عند رؤية نبتة اضغط زر الكاميرا الوردي والتقط صورتها.', 'اختر نوع النبتة، وسيسجّل هاتفك موقعها بدقة.', 'اجمع النقاط واكتشف أنواعًا جديدة واحصل على الأوسمة والمستويات.', 'زر النباتات التي وجدها غيرك وأكّدها لتحصل على نقاط إضافية.'],
+      how: ['تجوّل في حدائق ومتنزهات حيّك.', 'عند رؤية نبتة اضغط زر الكاميرا الوردي والتقط صورتها.', 'يتعرّف التطبيق على النبتة أو تختارها بنفسك، ويسجّل هاتفك موقعها بدقة.', 'اجمع النقاط واكتشف أنواعًا جديدة واحصل على الأوسمة والمستويات.', 'زر النباتات التي وجدها غيرك وأكّدها لتحصل على نقاط إضافية.'],
       s_points: 'النقاط', s_plants: 'النباتات', s_species: 'الأنواع', s_confirm: 'التأكيدات', s_players: 'المستكشفون',
       to_next: '{n} نقطة للوصول إلى المستوى {l}', max_level: 'وصلت إلى أعلى مستوى',
       gps_search: 'جارٍ البحث عن الموقع…', gps_off: 'خدمة الموقع مغلقة', gps_https: 'الموقع يتطلب اتصالًا آمنًا', gps_acc: 'الدقة ±{n} م',
       log_title: 'سجّل نبتة', log_sub: 'التقط صورة واختر النوع وسنحدد الموقع بدقة.',
+      log_sub_ai: 'التقط صورة وسنتعرّف على النبتة ونحدد موقعها بدقة.',
+      scan: ['ننظر إلى الشكل…', 'نتفحّص الأوراق…', 'نبحث عن الأزهار والثمار…', 'نقارن الأنواع…'],
+      id_title: 'نظن أنها', id_unsure: 'لسنا متأكدين. أيّها الأقرب؟', id_seen: 'ما لاحظناه', id_other: 'سأختارها بنفسي', id_new: 'جديدة على الكتاب',
+      id_strong: 'تطابق قوي', id_likely: 'مرجّح', id_possible: 'محتمل',
+      id_not_a_plant: 'لم نجد نبتة في الصورة. أعد التصوير أو اختر النوع بنفسك.', id_unclear: 'لم نتعرّف على هذه النبتة. صوّر ورقة أو زهرة عن قرب، أو اختر النوع بنفسك.',
+      id_failed: 'خدمة التعرّف غير متاحة الآن. اختر النوع بنفسك.', id_limit: 'وصلت خدمة التعرّف إلى حدّها اليومي. اختر النوع بنفسك.',
+      id_privacy: 'تُرسل الصورة إلى خدمة ذكاء اصطناعي للتعرّف على النبتة.', id_by_photo: 'تم التعرّف عليها من الصورة',
+      part_growth: 'الشكل', part_leaf: 'الأوراق', part_flower: 'الأزهار', part_fruit: 'الثمار', part_stem: 'الساق',
+      st_native: 'من نباتات السعودية الأصلية', st_cultivated: 'تُزرع في حدائق السعودية', st_unusual: 'غير معتادة في السعودية',
+      col_extra: '+{n} جديدة على الكتاب',
       confirm_title: 'أكّد هذه النبتة', confirm_sub: 'التقط صورتك الخاصة لها لتأكيد الاكتشاف.',
       step_photo: 'الصورة', step_species: 'ما نوع النبتة؟', step_gps: 'الموقع',
       take_photo: 'اضغط لالتقاط صورة', retake: 'إعادة', search: 'ابحث عن نبتة…',
@@ -90,7 +110,7 @@
       levels: ['بذرة', 'برعم', 'شتلة', 'بستاني', 'مستكشف', 'محب الطبيعة', 'عالم نبات', 'حارس الواحة', 'حامي الحدائق', 'أسطورة الروضة'],
       b_first_find: 'أول اكتشاف', b_five_species: '5 أنواع', b_fifteen_species: '15 نوعًا', b_all_species: 'الكتاب الكامل',
       b_tree_hugger: 'صديق الأشجار', b_flower_power: 'عاشق الأزهار', b_sharp_eye: 'عين دقيقة', b_streak_3: '3 أيام متتالية', b_streak_7: '7 أيام متتالية',
-      b_verifier: 'المدقق', b_rare_find: 'اكتشاف نادر', b_legend: 'صائد الأساطير', b_collector_25: '25 نبتة',
+      b_verifier: 'المدقق', b_rare_find: 'اكتشاف نادر', b_legend: 'صائد الأساطير', b_collector_25: '25 نبتة', b_discoverer: 'المكتشف',
       demo_note: 'نسخة تجريبية: نضيف مستكشفين وهميين بالقرب منك، وتُمسح البيانات من وقت لآخر.',
       err_name_taken: 'هذا الاسم مستخدم. جرّب اسمًا آخر.', err_bad_name: 'استخدم من 2 إلى 20 حرفًا.', err_network: 'لا يوجد اتصال. حاول مجددًا.',
       err_gps_weak: 'الموقع ليس دقيقًا بعد. انتقل إلى مكان مكشوف وانتظر قليلًا.', err_photo_required: 'يرجى التقاط صورة.',
@@ -100,7 +120,7 @@
       err_server_error: 'حدث خطأ. حاول مجددًا.', err_unauthorized: 'يرجى الدخول من جديد.',
     },
   };
-  const BADGES = { first_find: '🌱', five_species: '🖐️', fifteen_species: '📚', all_species: '👑', tree_hugger: '🌳', flower_power: '🌺', sharp_eye: '🎯', streak_3: '🔥', streak_7: '☄️', verifier: '✅', rare_find: '💎', legend: '🏆', collector_25: '🧺' };
+  const BADGES = { first_find: '🌱', five_species: '🖐️', fifteen_species: '📚', all_species: '👑', tree_hugger: '🌳', flower_power: '🌺', sharp_eye: '🎯', streak_3: '🔥', streak_7: '☄️', verifier: '✅', rare_find: '💎', legend: '🏆', collector_25: '🧺', discoverer: '🔬' };
   const AVATARS = ['🌴', '🌸', '🌵', '🦋', '🐪', '🦅', '🌙', '🐝', '🦎', '🌼'];
   const TYPES = ['tree', 'shrub', 'flower', 'herb', 'succulent'];
 
@@ -108,7 +128,7 @@
     lang: localStorage.rq_lang || ((navigator.language || '').startsWith('ar') ? 'ar' : 'en'),
     sound: localStorage.rq_sound !== 'off',
     token: localStorage.rq_token || '',
-    me: null, plants: [], byId: {}, cfg: { max_accuracy: 50, verify_range: 50, levels: [0], rarity_points: {} },
+    me: null, plants: [], extra: [], byId: {}, cfg: { max_accuracy: 50, verify_range: 50, levels: [0], rarity_points: {} },
     findings: [], stats: null, fixes: [], geoState: 'search', view: 'map', period: 'week', colFilter: 'all',
     cap: null, avatar: AVATARS[0],
   };
@@ -288,7 +308,16 @@
     });
   }
   async function loadFindings() {
-    try { S.findings = await api('api/findings'); renderPins(); renderRadar(); } catch { /* keep the old pins */ }
+    try {
+      const list = await api('api/findings');
+      if (list.some(f => !S.byId[f.plant_id])) await loadExtra();
+      S.findings = list; renderPins(); renderRadar();
+    } catch { /* keep the old pins */ }
+  }
+  const learn = p => { if (p && !S.byId[p.id]) { S.byId[p.id] = p; if (p.extra) S.extra.push(p); } };
+  async function loadExtra() {
+    (await api('api/species')).forEach(learn);
+    if (S.view === 'collection') renderCollection();
   }
 
   // ------------------------------------------------------------ sheet
@@ -298,6 +327,8 @@
   }
   function closeSheet() { $('#sheet').classList.remove('on'); $('#scrim').classList.remove('on'); S.cap = null; }
   const rarityBadge = p => `<span class="rarity-badge r-${p.rarity}">${esc(t('rarity_' + p.rarity))}</span>`;
+
+  const seenList = attrs => attrs.length ? `<ul class="seen">${attrs.map(a => `<li><b>${esc(t('part_' + a.part))}</b>${esc(S.lang === 'ar' ? a.ar || a.en : a.en)}</li>`).join('')}</ul>` : '';
 
   function openFinding(f) {
     const p = S.byId[f.plant_id], pos = lastFix();
@@ -317,17 +348,21 @@
         <div><span>${esc(t('location'))}</span>${coords(f.lat, f.lng, f.accuracy)}</div>
         <div><span>${esc(t('confirmations'))}</span><b>${f.verifications}</b></div>
         ${d != null ? `<div><span>${esc(t('distance'))}</span><b>${fmtDist(d)}</b></div>` : ''}
-      </div>${action}`);
+      </div>
+      ${f.attributes?.length ? `<div class="step">${esc(t('id_seen'))}</div>${seenList(f.attributes)}` : ''}
+      ${f.ai_confidence != null ? `<p class="hint">✨ ${esc(t('id_by_photo'))}</p>` : ''}${action}`);
     const b = $('#do-confirm'); if (b) b.onclick = () => openCapture({ verify: f });
   }
 
+  const statusLine = p => ['native', 'cultivated', 'unusual'].includes(p.saudi_status) ? `<p class="status">📍 ${esc(t('st_' + p.saudi_status))}</p>` : '';
   function openPlant(p) {
     const mine = S.me?.species?.[p.id] || 0, all = S.stats?.counts?.[p.id] || 0;
     openSheet(`
       <div class="detail-hero r-${p.rarity} ${mine ? '' : 'locked'}">${plantArt(p)}</div>
       ${rarityBadge(p)}
       <h1>${esc(pname(p))}</h1><p class="sci">${esc(p.sci)}</p>
-      <div class="fact">${esc(S.lang === 'ar' ? p.fact_ar : p.fact_en)}</div>
+      ${p.fact_en ? `<div class="fact">${esc((S.lang === 'ar' && p.fact_ar) || p.fact_en)}</div>` : ''}
+      ${statusLine(p)}
       <div class="meta">
         <div><span>${esc(t('worth'))}</span><b>${esc(t('pts', { n: S.cfg.rarity_points[p.rarity] ?? '' }))}</b></div>
         <div><span>${esc(t('my_count'))}</span><b>${mine || esc(t('not_yet'))}</b></div>
@@ -340,16 +375,17 @@
   // ------------------------------------------------------------ capture flow
   const CAMERA = '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-2.500h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.600" fill="#fff"/></svg>';
   function openCapture({ plantId = null, verify = null } = {}) {
-    S.cap = { photo: null, plantId: verify ? verify.plant_id : plantId, verify, q: '', busy: false };
+    S.cap = { photo: null, plantId: verify ? verify.plant_id : plantId, verify, q: '', busy: false, ident: null, idState: '', scan: 0 };
     const c = S.cap, vp = verify && S.byId[verify.plant_id];
     openSheet(`
       <h1>${esc(t(verify ? 'confirm_title' : 'log_title'))}</h1>
-      <p class="sub">${esc(t(verify ? 'confirm_sub' : 'log_sub'))}</p>
+      <p class="sub">${esc(t(verify ? 'confirm_sub' : S.cfg.recognition ? 'log_sub_ai' : 'log_sub'))}</p>
       <div class="step" id="st-photo"><i>1</i>${esc(t('step_photo'))}</div>
       <button type="button" class="photo-slot" id="photo-slot"><span>${CAMERA}${esc(t('take_photo'))}</span></button>
       <div class="step" id="st-species"><i>2</i>${esc(t('step_species'))}</div>
       ${verify ? `<div class="fixed-plant">${plantArt(vp)}<div><b>${esc(pname(vp))}</b><small class="sci">${esc(vp.sci)}</small></div></div>`
-        : `<input class="search" id="cap-search" type="search" placeholder="${esc(t('search'))}"><div class="picker" id="picker"></div>`}
+        : `<div id="ident" aria-live="polite"></div><button type="button" class="linkish" id="pick-self" hidden>${esc(t('id_other'))}</button>
+        <div id="pick-box"><input class="search" id="cap-search" type="search" placeholder="${esc(t('search'))}"><div class="picker" id="picker"></div></div>`}
       <div class="step" id="st-gps"><i>3</i>${esc(t('step_gps'))}</div>
       <div class="gps-box" id="gps-box"><div class="gps-ring" id="gps-ring">…</div><div><b id="gps-msg"></b><span id="gps-coords"></span></div></div>
       <button type="button" class="btn ${verify ? 'green' : 'primary'}" id="cap-submit"></button>
@@ -357,22 +393,70 @@
     $('#photo-slot').onclick = () => { $('#photo-input').value = ''; $('#photo-input').click(); };
     if (!verify) {
       $('#cap-search').oninput = e => { c.q = e.target.value.trim().toLowerCase(); renderPicker(); };
-      renderPicker();
+      $('#pick-self').onclick = () => { $('#pick-box').hidden = false; $('#pick-self').hidden = true; renderPicker(); };
+      renderPicker(); renderIdent();
     }
     $('#cap-submit').onclick = submitCapture;
     updateCaptureGps(); refreshFix();
   }
   function renderPicker() {
     const c = S.cap, el = $('#picker'); if (!c || !el) return;
-    const list = S.plants.filter(p => !c.q || [p.name_en, p.name_ar, p.sci].some(s => s.toLowerCase().includes(c.q)));
+    const list = [...S.plants, ...S.extra].filter(p => !c.q || [p.name_en, p.name_ar, p.sci].some(s => s.toLowerCase().includes(c.q)));
     el.innerHTML = list.map(p => `<button type="button" class="pick r-${p.rarity} ${p.id === c.plantId ? 'on' : ''}" data-id="${p.id}">${plantArt(p)}<span>${esc(pname(p))}</span></button>`).join('');
     $$('.pick', el).forEach(b => b.onclick = () => {
       c.plantId = b.dataset.id; SFX.tap();
-      $$('.pick', el).forEach(x => x.classList.toggle('on', x === b)); updateCaptureState();
+      $$('.pick', el).forEach(x => x.classList.toggle('on', x === b)); markGuess(); updateCaptureState();
     });
     const on = $('.pick.on', el); if (on) el.scrollLeft += on.getBoundingClientRect().left - el.getBoundingClientRect().left - el.clientWidth / 2 + 43;
     updateCaptureState();
   }
+  // ------------------------------------------------------------ recognition from the photo
+  const grade = n => (n >= 80 ? 'strong' : n >= 55 ? 'likely' : 'possible');
+  function markGuess() { $$('#ident .guess').forEach(b => b.classList.toggle('on', b.dataset.id === S.cap?.plantId)); }
+  function renderIdent() {
+    const c = S.cap, el = $('#ident'); if (!c || !el) return;
+    const got = c.ident?.candidates?.length, waiting = c.idState === 'scan', ask = S.cfg.recognition && !c.photo && !c.plantId;
+    $('#pick-self').hidden = !(got || waiting || ask); $('#pick-box').hidden = !!(got || waiting || ask);
+    if (waiting) { el.innerHTML = `<div class="scan-msg"><i></i><span id="scan-text">${esc(t('scan')[0])}</span></div>`; return; }
+    if (!got) {
+      const msg = c.idState || (S.cfg.recognition && !c.photo ? 'id_privacy' : '');
+      el.innerHTML = msg ? `<p class="id-note ${c.idState ? 'warn' : ''}">${esc(t(msg))}</p>` : '';
+      return;
+    }
+    const best = c.ident.candidates[0].confidence;
+    el.innerHTML = `<p class="id-head">✨ ${esc(t(best >= 55 ? 'id_title' : 'id_unsure'))}</p>
+      ${c.ident.candidates.map((g, i) => { const p = g.plant, k = grade(g.confidence); return `<button type="button" class="guess ${k} r-${p.rarity}" style="--i:${i}" data-id="${esc(p.id)}">
+        ${plantArt(p)}<span class="who"><b>${esc(pname(p))}</b><small class="sci">${esc(p.sci)}</small>${p.extra ? `<em>${esc(t('id_new'))}</em>` : ''}</span>
+        <span class="conf"><small>${esc(t('id_' + k))}</small><i><u style="width:${g.confidence}%"></u></i></span></button>`; }).join('')}
+      ${c.ident.attributes.length ? `<p class="id-head small">${esc(t('id_seen'))}</p>${seenList(c.ident.attributes)}` : ''}`;
+    $$('.guess', el).forEach(b => b.onclick = () => { c.plantId = b.dataset.id; SFX.tap(); markGuess(); if (!$('#pick-box').hidden) renderPicker(); updateCaptureState(); });
+    markGuess();
+  }
+  async function identify() {
+    const c = S.cap; if (!c || c.verify || !S.cfg.recognition) return;
+    const run = ++c.scan, slot = $('#photo-slot'), current = () => S.cap === c && c.scan === run;
+    if (c.ident?.candidates.some(g => g.plant.id === c.plantId)) c.plantId = null; // it belonged to the previous photo
+    c.ident = null; c.idState = 'scan'; renderIdent(); updateCaptureState();
+    slot.classList.add('scanning');
+    let n = 0;
+    const words = setInterval(() => { const el = $('#scan-text'); if (current() && el) el.textContent = t('scan')[++n % t('scan').length]; }, 1700);
+    try {
+      const res = await api('api/identify', { body: { photo: c.photo } });
+      if (!current()) return;
+      res.candidates.forEach(g => { if (S.byId[g.plant.id]) g.plant = S.byId[g.plant.id]; });
+      c.ident = res; c.idState = res.candidates.length ? '' : res.photo === 'not_a_plant' ? 'id_not_a_plant' : 'id_unclear';
+      const top = res.candidates[0];
+      if (top) { buzz(25); SFX.tap(); if (!c.plantId && top.confidence >= 55) c.plantId = top.plant.id; }
+    } catch (e) {
+      if (!current()) return;
+      c.idState = e.code === 'ai_limit' ? 'id_limit' : e.code === 'ai_no_answer' ? 'id_unclear' : 'id_failed';
+    } finally {
+      clearInterval(words);
+      if (current()) slot.classList.remove('scanning');
+    }
+    renderIdent(); if (!$('#pick-box').hidden) renderPicker(); updateCaptureState();
+  }
+
   function updateCaptureGps() {
     const c = S.cap, box = $('#gps-box'); if (!c || !box) return;
     const f = bestFix();
@@ -408,17 +492,17 @@
     try { c.photo = await shrinkPhoto(file); } catch { return toast(t('err_photo_required')); }
     const slot = $('#photo-slot'); if (!slot) return;
     slot.classList.add('has');
-    slot.innerHTML = `<img src="${c.photo}" alt=""><span class="retake">${esc(t('retake'))}</span>`;
-    buzz(20); updateCaptureState();
+    slot.innerHTML = `<img src="${c.photo}" alt=""><span class="scanner"></span><span class="retake">${esc(t('retake'))}</span>`;
+    buzz(20); updateCaptureState(); identify();
   }
   async function submitCapture() {
     const c = S.cap, f = bestFix(); if (!c || !f || c.busy) return;
     c.busy = true; updateCaptureState();
     try {
-      const res = await api('api/findings', { body: { plant_id: c.plantId, lat: f.lat, lng: f.lng, accuracy: f.acc, altitude: f.alt, photo: c.photo, verify_of: c.verify?.id } });
+      const res = await api('api/findings', { body: { plant_id: c.plantId, lat: f.lat, lng: f.lng, accuracy: f.acc, altitude: f.alt, photo: c.photo, verify_of: c.verify?.id, identify_id: c.ident?.id } });
       const photo = c.photo;
       closeSheet();
-      S.me = res.me;
+      learn(res.plant); S.me = res.me;
       celebrate(res, photo);
       loadFindings(); loadStats();
     } catch (e) {
@@ -541,9 +625,11 @@
     $('#col-filters').innerHTML = ['all', ...TYPES].map(k => `<button type="button" class="${S.colFilter === k ? 'on' : ''}" data-k="${k}">${esc(t(k === 'all' ? 'all' : 'type_' + k))}</button>`).join('');
     $$('#col-filters button').forEach(b => b.onclick = () => { S.colFilter = b.dataset.k; renderCollection(); });
     const order = { common: 0, uncommon: 1, rare: 2, legendary: 3 };
-    const list = S.plants.filter(p => S.colFilter === 'all' || p.type === S.colFilter).sort((a, b) => order[a.rarity] - order[b.rarity]);
+    const extras = S.extra.filter(p => mine[p.id]).length;
+    if (extras) $('#col-sub').textContent += ' · ' + t('col_extra', { n: extras });
+    const list = [...S.plants, ...S.extra].filter(p => S.colFilter === 'all' || p.type === S.colFilter).sort((a, b) => order[a.rarity] - order[b.rarity]);
     $('#col-grid').innerHTML = list.map((p, i) => `<button type="button" class="tile r-${p.rarity} ${mine[p.id] ? 'found' : 'locked'}" style="--i:${i}" data-id="${p.id}">
-      <i class="gem"></i>${mine[p.id] ? `<span class="count">×${mine[p.id]}</span>` : ''}${plantArt(p)}<b>${esc(pname(p))}</b></button>`).join('');
+      <i class="gem"></i>${mine[p.id] ? `<span class="count">×${mine[p.id]}</span>` : ''}${plantArt(p)}${p.extra ? '<i class="new">✨</i>' : ''}<b>${esc(pname(p))}</b></button>`).join('');
     $$('#col-grid .tile').forEach(b => b.onclick = () => openPlant(S.byId[b.dataset.id]));
   }
 
@@ -653,6 +739,7 @@
       [S.plants, S.cfg] = await Promise.all([fetch('plants.json').then(r => r.json()), api('api/config')]);
     } catch { toast(t('err_network')); return; }
     S.byId = Object.fromEntries(S.plants.map(p => [p.id, p]));
+    loadExtra().catch(() => { /* loadFindings asks again when it meets an unknown species */ });
     if (S.token) {
       try { S.me = await api('api/me'); } catch (e) { if (e.code === 'unauthorized') { S.token = ''; localStorage.removeItem('rq_token'); } }
     }

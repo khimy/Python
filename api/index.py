@@ -11,11 +11,14 @@ from urllib.parse import parse_qsl, urlencode, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from server import Game, Handler  # noqa: E402
+from recognise import Recogniser  # noqa: E402
+from server import PLANTS, Game, Handler  # noqa: E402
 
 _game = Game(os.environ.get("RAWDAH_DATA", "/tmp/rawdah"),
              max_accuracy=float(os.environ.get("RAWDAH_MAX_ACCURACY", "150")),
-             demo=os.environ.get("RAWDAH_DEMO", "1") == "1")
+             demo=os.environ.get("RAWDAH_DEMO", "1") == "1",
+             recogniser=Recogniser(PLANTS, on_vercel=True),
+             identify_per_day=int(os.environ.get("RAWDAH_IDENTIFY_PER_DAY", "150")))
 
 
 class handler(Handler):
